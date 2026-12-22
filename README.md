@@ -40,6 +40,15 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 
 Semua halaman bertema **putih-biru** (dengan opsi **tema gelap**), berbahasa Indonesia, dan responsif (HP sampai desktop). Panduan lengkapnya ada di [`docs/TAMPILAN.md`](docs/TAMPILAN.md).
 
+### Desain ulang statis: desktop web + phone app
+
+[`dashboard-design/`](dashboard-design/) berisi rancangan ulang antarmuka Airtracking sebagai satu aplikasi statis mandiri (tanpa build step, tanpa CDN): shell **desktop web** (≥ 1080 px, sidebar + topbar) dan **phone app** (< 1080 px, header sticky + floating tab bar + bottom sheet), lima rute (`#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`), tema terang/gelap, serta data DemoSeeder yang disimulasikan di browser. Buka [`dashboard-design/index.html`](dashboard-design/index.html) langsung, atau lihat render finalnya di [`dashboard-design/screenshots/`](dashboard-design/screenshots/). Token dan spesifikasi interaksi ada di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
+
+Folder ini terpisah dari aplikasi Laravel (`airtracking/`) dan firmware (`airtracking-firmware/`); tidak ada berkas Blade, rute, atau `public/` yang diubah.
+
+![Desain desktop web](dashboard-design/screenshots/desktop-overview.png)
+![Desain phone app](dashboard-design/screenshots/phone-overview.png)
+
 | Halaman | Alamat | Akses | Isi |
 |---|---|---|---|
 | Dashboard | `/` | Publik | Ringkasan, daftar alat, kartu parameter + sparkline, grafik tren, prediksi, riwayat |
@@ -147,6 +156,7 @@ ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
 app/         controller, model, middleware, service (MeasurementIngestor, Quality)
 database/    migrasi dan seeder (rentang normal awal, data demo)
 docs/        skema database, panduan tampilan, screenshots
+dashboard-design/  desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/
 public/      aset CSS dan JS dashboard
 resources/   tampilan (Blade), CSS, JS
 routes/      web.php, api.php
