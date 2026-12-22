@@ -77,6 +77,8 @@ brand/airtracking-mark.svg          standalone mark
 brand/airtracking-mark-reversed.svg mark for cobalt tiles
 brand/airtracking-icon.svg          favicon / app icon
 brand/airtracking-brand-sheet.png   one-page identity sheet
+brand/airtracking-brand-illustration.png  device triptych illustration (2400×1515, light)
+brand/airtracking-brand-illustration.svg  source SVG of the brand illustration
 assets/img/favicon.svg              favicon / app icon copy
 ```
 
