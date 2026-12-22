@@ -75,7 +75,7 @@ Roles are enforced on the server in `handleSettings` and by the Better Auth admi
 
 ## Production notes
 
-1. Set `auth.mode` to `'required'` and `showDemoAccounts: false` in `../assets/js/config.js` so the browser never falls back to an offline demo session.
+1. Set `auth.mode` to `'required'` in `../assets/js/config.js` so the browser never falls back to an offline demo session.
 2. Put the server behind HTTPS (reverse proxy) and set `BETTER_AUTH_URL` to the public URL. Cookies are secure when `BETTER_AUTH_URL` is `https://`.
 3. Set a long random `BETTER_AUTH_SECRET`, change/remove the demo accounts, keep `SEED_DEMO=false` on empty databases you create for production, and leave `ALLOW_SIGNUP=0`.
 4. Back up `data/auth.db` (users, sessions, settings). The database, `.env` and `data/` are git-ignored.

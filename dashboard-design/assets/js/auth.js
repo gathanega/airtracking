@@ -231,20 +231,6 @@
     document.title = 'Airtracking · Water Quality Control — Kota Malang';
   }
 
-  function buildDemoAccounts() {
-    var box = document.getElementById('loginDemo');
-    var list = Array.isArray(CFG.demoAccounts) ? CFG.demoAccounts : [];
-    if (!box) return;
-    if (CFG.showDemoAccounts === false || !list.length) { box.hidden = true; return; }
-    box.hidden = false;
-    var rows = document.querySelector('#loginDemoList');
-    if (!rows) return;
-    rows.innerHTML = list.map(function (a) {
-      return '<button type="button" class="demo-acc" data-login-email="' + esc(a.email) + '" data-login-pass="' + esc(a.password) + '">' +
-        '<span class="demo-role">' + esc(a.role || 'Account') + '</span><span class="demo-mail">' + esc(a.email) + '</span><span class="demo-fill">Use ' + ic('arrow-right') + '</span></button>';
-    }).join('');
-  }
-
   function signIn(email, password) {
     if (A.signInBusy) return Promise.reject(new Error('Sign in already in progress.'));
     if (!A.apiBase) return Promise.reject(new Error('Auth server URL is not configured. Open the dashboard through the server (npm start in server/).'));
@@ -288,7 +274,6 @@
     A.login.error = document.getElementById('loginError');
     A.login.submit = document.getElementById('loginSubmit');
     A.login.toggle = document.getElementById('loginPwToggle');
-    buildDemoAccounts();
     if (!A.login.form) return;
     A.login.form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -306,12 +291,6 @@
     });
     [A.login.email, A.login.password].forEach(function (inp) {
       inp.addEventListener('input', function () { if (A.login.error && !A.login.error.hidden) loginError(''); });
-    });
-    var demo = document.getElementById('loginDemoList');
-    if (demo) demo.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-login-email]'); if (!b) return;
-      A.login.email.value = b.dataset.loginEmail; A.login.password.value = b.dataset.loginPass;
-      loginError(''); A.login.submit.focus();
     });
   }
 

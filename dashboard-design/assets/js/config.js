@@ -10,20 +10,14 @@
  *   ''                 = same origin (serve via `npm start` in server/).
  *   'https://host'     = a separate auth server (also add it to TRUSTED_ORIGINS).
  *
- * Before deploying, set mode to 'required', change the seeded passwords
- * (SEED_*_PASSWORD in server/.env) and set showDemoAccounts to false.
+ * Before deploying, set mode to 'required' and change the seeded passwords
+ * (SEED_*_PASSWORD in server/.env).
  */
 window.AT_CONFIG = {
   auth: {
     baseURL: '',
     mode: 'auto',
-    showDemoAccounts: true,
     demoRole: 'admin',
-    demoName: 'Local Demo',
-    demoAccounts: [
-      { role: 'Admin', email: 'admin@airtracking.local', password: 'Admin#2026!' },
-      { role: 'Operator', email: 'operator@airtracking.local', password: 'Operator#2026!' },
-      { role: 'Viewer', email: 'viewer@airtracking.local', password: 'Viewer#2026!' }
-    ]
+    demoName: 'Local Demo'
   }
 };

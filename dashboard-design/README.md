@@ -124,7 +124,7 @@ sync pill shows *Synced*, *Saving…*, *Read-only* or *Saved in this browser*).
 - **Roles** use the Better Auth admin plugin with a custom access-control
   definition (`server/permissions.mjs`):
 
-  | Role | Email / password (seeded demo) | Can do |
+  | Role | Email / password (seeded) | Can do |
   | --- | --- | --- |
   | **Admin** | `admin@airtracking.local` / `Admin#2026!` | Everything, including Settings → Access (create users, change roles, ban, delete) |
   | **Operator** | `operator@airtracking.local` / `Operator#2026!` | Edit stations, networks, map and ESP credentials; reveal/copy/rotate keys; no user management |
@@ -138,8 +138,11 @@ sync pill shows *Synced*, *Saving…*, *Read-only* or *Saved in this browser*).
   - `mode: 'auto'` (default) — same-origin server when reachable; otherwise a
     local **offline demo** admin session (no sign-out, settings stay in the
     browser).
-  - `mode: 'required'` — for production: no offline fallback. Set
-    `showDemoAccounts: false`, change the seeded passwords and serve over HTTPS.
+  - `mode: 'required'` — for production: no offline fallback. Change the seeded
+    passwords and serve over HTTPS.
+- The login card only shows the email and password fields — demo accounts are no
+  longer listed or pre-filled on the sign-in page; use the seeded credentials
+  above to sign in.
 - Signing out clears `at.settings.v1` so one user's cached secrets never leak to
   the next; a viewer's browser cache is replaced by the redacted server copy.
 
@@ -209,7 +212,7 @@ screenshots/               final desktop web + phone app renders (light / dark /
 assets/css/app.css         all styles (tokens, desktop, phone, sheets, login, settings, motion)
 assets/js/data.js          deterministic demo data layer + formatting helpers
 assets/js/ui.js            reusable HTML/SVG builders (gauge, charts, pills, …)
-assets/js/config.js        auth mode config (auto / required, demo accounts)
+assets/js/config.js        auth mode config (auto / required)
 assets/js/auth.js          Better Auth client wrapper, session gate, role helpers
 assets/js/settings.js      settings store: localStorage + debounced /api/settings sync, redaction
 assets/js/settings-view.js Settings workspace (Stations, Networks, Map, ESP, Access)
@@ -233,7 +236,7 @@ DESIGN.md                  palette, layout, tab micro-interaction spec and desig
   access, including tampered requests.
 - The auth server serves the static folder itself and blocks `/server`,
   dotfiles and path traversal.
-- The demo accounts and `Admin#2026!`-style passwords are for local evaluation
+- The seeded accounts and `Admin#2026!`-style passwords are for local evaluation
   only; do not expose them on the public internet.
 
 ## Data and Airtracking mapping

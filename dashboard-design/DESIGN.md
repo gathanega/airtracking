@@ -251,7 +251,7 @@ Required attribution, always visible on the map:
 
 **Login gate.** Anonymous visitors see a centered card on the ice-blue ground:
 brand lockup, a short product line, email + password fields (with an eye toggle),
-an inline error slot, and three demo-account rows that fill the form on click.
+an inline error slot. No demo accounts are listed or pre-filled on the card.
 Below 1080 px the card becomes a full-width sheet-like panel. While a session
 is being restored the login stays hidden behind the boot curtain; once signed
 in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
@@ -346,7 +346,7 @@ screenshots/             final desktop web (1440×960) and phone app (390×844) 
 assets/css/app.css       tokens, desktop shell, components, phone shell, motion, login, settings, reduced motion
 assets/js/data.js        deterministic demo data + limits/status rules
 assets/js/ui.js          HTML/SVG builders (gauge, sparkline, trend, bars, chips)
-assets/js/config.js      auth mode + demo account config
+assets/js/config.js      auth mode config
 assets/js/auth.js        Better Auth client wrapper, session gate, role helpers
 assets/js/settings.js    settings store + /api/settings sync + redaction
 assets/js/settings-view.js  Settings workspace templates + actions (Stations, Networks, Map, ESP, Access)
