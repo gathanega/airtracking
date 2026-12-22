@@ -1,13 +1,15 @@
 # 💧 AirTracking
 
-Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** mengukur **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**, lalu mengirim datanya lewat HTTP ke server. Backend dan dashboard dibuat dalam satu proyek **Laravel**: **web publik** (tanpa login), **panel admin** (login), **API JSON**, dan penerima data dari alat.
+Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** mengukur **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**, lalu mengirim datanya lewat HTTP ke server. Backend dan API dibuat dengan **Laravel**; antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step), sementara panel admin tetap berjalan di Laravel.
 
 ![PHP](https://img.shields.io/badge/PHP-8.4%2B-777BB4?logo=php&logoColor=white)
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
 ![ESP32](https://img.shields.io/badge/ESP32-Arduino-00979D?logo=arduino&logoColor=white)
 ![Database](https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-4479A1)
 
-![Dashboard AirTracking](docs/screenshots/dashboard.png)
+| Desktop web | Phone app |
+| --- | --- |
+| ![Dashboard desktop AirTracking](dashboard-design/screenshots/desktop-overview.png) | ![Dashboard phone AirTracking](dashboard-design/screenshots/phone-overview.png) |
 
 ## Daftar isi
 
@@ -26,6 +28,7 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 ## Fitur
 
 - **Dashboard grafis**: ringkasan alat, kartu parameter + sparkline, grafik tren 7/14/30 hari, dan riwayat pengukuran. Diperbarui otomatis tiap 15 detik.
+- **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data DemoSeeder yang disimulasikan di browser.
 - **Peta lokasi alat** (Leaflet + OpenStreetMap) dengan titik berwarna sesuai status.
 - **Panel admin** untuk registrasi alat (CRUD): ID alat, nama, kode lokasi, credential, dan koordinat.
 - **Validasi di server**: ID alat dan credential diperiksa sebelum data disimpan.
@@ -38,80 +41,80 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 
 ## Tampilan
 
-Semua halaman bertema **putih-biru** (dengan opsi **tema gelap**), berbahasa Indonesia, dan responsif (HP sampai desktop). Panduan lengkapnya ada di [`docs/TAMPILAN.md`](docs/TAMPILAN.md).
+Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan lima rute (`#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`), tema terang/gelap, serta data DemoSeeder yang disimulasikan di browser. Buka [`dashboard-design/index.html`](dashboard-design/index.html) langsung, atau baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
 
-### Desain ulang statis: desktop web + phone app
+| Unsur | Nilai |
+| --- | --- |
+| Font | **Sora** (judul, wordmark, angka) + **DM Sans** (antarmuka), di-host sendiri di `dashboard-design/assets/fonts/` |
+| Latar halaman | `#EDF4FB` (biru es), kartu putih `#FFFFFF`, permukaan inset `#F2F8FE` |
+| Merek | Cobalt `#0B5CFF` + aqua `#66C0FF` (logo), aksi azure `#0E8CF0` / `#0B72D8` |
+| Teks | `#10263F` (utama), `#3E5672` (sekunder), `#56708C` (keterangan) |
+| Status | Normal `#12A583` · Waspada `#E0911F` · Di luar rentang `#DA5343` |
+| Tema gelap | Latar `#081522`, kartu `#0F2236`, aksen `#38A8FF` |
 
-[`dashboard-design/`](dashboard-design/) berisi rancangan ulang antarmuka Airtracking sebagai satu aplikasi statis mandiri (tanpa build step, tanpa CDN): shell **desktop web** (≥ 1080 px, sidebar + topbar) dan **phone app** (< 1080 px, header sticky + floating tab bar + bottom sheet), lima rute (`#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`), tema terang/gelap, serta data DemoSeeder yang disimulasikan di browser. Buka [`dashboard-design/index.html`](dashboard-design/index.html) langsung, atau lihat render finalnya di [`dashboard-design/screenshots/`](dashboard-design/screenshots/). Token dan spesifikasi interaksi ada di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
+### Desktop web dan phone app
 
-Folder ini terpisah dari aplikasi Laravel (`airtracking/`) dan firmware (`airtracking-firmware/`); tidak ada berkas Blade, rute, atau `public/` yang diubah.
+- **Desktop web (≥ 1080 px):** sidebar 266 px (merek, navigasi lima tujuan, kartu jaringan, status sinkron) + topbar 68 px (judul, pencarian `/`, tema, muat ulang, **Export CSV**) + grid konten.
+- **Phone app (< 1080 px):** header lengket dengan merek dan lonceng notifikasi, deretan chip stasiun yang digeser, tab bar mengambang di bawah dengan indikator geser, bottom sheet untuk menu dan detail, serta peta penuh dengan kontrol kaca.
+- **Tema terang/gelap** tersimpan di browser (`localStorage`, kunci `at.theme`); `prefers-reduced-motion` mematikan semua animasi.
 
-![Desain desktop web](dashboard-design/screenshots/desktop-overview.png)
-![Desain phone app](dashboard-design/screenshots/phone-overview.png)
+| Desktop — Overview | Phone — Overview |
+| --- | --- |
+| ![Desktop Overview](dashboard-design/screenshots/desktop-overview.png) | ![Phone Overview](dashboard-design/screenshots/phone-overview.png) |
 
-| Halaman | Alamat | Akses | Isi |
-|---|---|---|---|
-| Dashboard | `/` | Publik | Ringkasan, daftar alat, kartu parameter + sparkline, grafik tren, prediksi, riwayat |
-| Peta lokasi | `/lokasi` | Publik | Peta alat dengan titik berwarna sesuai status |
-| Login admin | `/admin/login` | Publik (form) | Masuk admin, dibatasi 5 percobaan gagal/5 menit per email+IP dan 20 percobaan/15 menit per IP |
-| Kelola alat | `/admin/devices` | Admin | Registrasi, ubah, nonaktifkan, ganti credential, hapus alat |
-| Titik lokasi | `/admin/lokasi` | Admin | Tandai titik alat di peta (klik, geser, atau ketik koordinat) |
-| Setup WiFi alat | `/admin/wifi` | Admin | Panduan mode AP/Internet dan pembuat konfigurasi JSON |
-| API & integrasi | `/admin/api` | Admin | Daftar endpoint publik + ingest, contoh `curl`, dan unduh OpenAPI ([lihat tampilan](#api--integrasi)) |
-| Audit admin | `/admin/audit` | Admin | 100 aksi terbaru: login, logout, dan perubahan data (tanpa credential/kata sandi) |
-| Setup di alat (Mode AP) | `192.168.4.1` | Lewat WiFi alat | Status, pembacaan langsung, WiFi/server, dan kalibrasi ([lihat tampilan](#halaman-setup-alat-mode-ap)) |
-| Rentang normal | `/admin/limits` | Admin | Ubah baku mutu tiap parameter |
+| Halaman | Rute | Isi |
+| --- | --- | --- |
+| **Overview** | `#/overview` | Chip stasiun, gauge skor kualitas air, grafik hero DO / pH / Turbidity (hingga 24 batang per jam), peringatan aktif, enam kartu parameter (sparkline 24 jam), tren 30 hari, insight, konsistensi sampling, tabel pengukuran terbaru |
+| **Quality insights** | `#/insights` | Indeks kualitas air, kartu insight, konsistensi sampling, volume sampling harian, outlook kualitas berbasis aturan, kepatuhan per stasiun, tabel rata-rata 7 / 30 hari |
+| **Live map** | `#/map` | Citra Esri Kota Malang (satelit / jalan), empat pin stasiun dari koordinat, zoom, kartu stasiun terpilih, sheet pencarian stasiun |
+| **Stations** | `#/devices` | Strip statistik (stasiun, perhatian, baterai, antrean SD) dan kartu perangkat: enam bacaan terbaru, baterai, firmware, koordinat, catatan kalibrasi, unduh CSV, "Open station" |
+| **Alerts** | `#/alerts` | Filter Semua / Di luar rentang / Waspada, kartu peringatan yang melompat ke tren parameter stasiun terkait, panel rentang normal |
 
-### Dashboard publik
+![Quality insights](dashboard-design/screenshots/desktop-insights.png)
 
-Satu kartu per alat (nama, ID, kode lokasi, waktu kirim terakhir, dan enam nilai terbaru), lalu detail alat terpilih: strip status (sinkron, baterai, kalibrasi, antrean SD), enam kartu parameter dengan sparkline, grafik tren dengan pita rentang normal, dan panel prediksi.
+![Peta stasiun](dashboard-design/screenshots/desktop-map.png)
 
-Saat halaman dibuka, tampil **layar muat penuh** (preloader) sampai data siap; header menyediakan **toggle tema terang/gelap** (pilihan tersimpan di browser). Halaman depan tidak lagi menampilkan panel API — dokumentasi integrasi dipindahkan ke **`/admin/api`**.
+| Desktop — Stations | Desktop — Alerts |
+| --- | --- |
+| ![Stations](dashboard-design/screenshots/desktop-stations.png) | ![Alerts](dashboard-design/screenshots/desktop-alerts.png) |
 
-![Detail alat](docs/screenshots/detail-alat.png)
+| Desktop — tema gelap | Phone — tema gelap |
+| --- | --- |
+| ![Desktop dark](dashboard-design/screenshots/desktop-overview-dark.png) | ![Phone dark](dashboard-design/screenshots/phone-overview-dark.png) |
 
-![Grafik dan prediksi](docs/screenshots/grafik-prediksi.png)
-
-![Riwayat, rentang normal, dan API](docs/screenshots/riwayat-api.png)
-
-### Peta lokasi
-
-Halaman publik `/lokasi` menampilkan satu titik per alat di peta (Leaflet + OpenStreetMap). Warna titik mengikuti status alat (hijau normal, kuning waspada, merah perlu perhatian, abu-abu belum ada data). Mengklik titik atau daftar **Titik alat** membuka jendela info berisi enam nilai terbaru dan tautan ke detail di dashboard.
-
-| Peta dan daftar titik | Jendela info alat |
-|---|---|
-| ![Peta lokasi](docs/screenshots/peta-lokasi.png) | ![Jendela info alat](docs/screenshots/peta-lokasi-popup.png) |
-
-Admin menandai titik alat di `/admin/lokasi`: pilih alat, lalu klik peta, geser penanda, atau ketik koordinat.
-
-![Titik lokasi (admin)](docs/screenshots/admin-lokasi.png)
+| Phone — Insights | Phone — Map | Phone — Alerts | Phone — More |
+| --- | --- | --- | --- |
+| ![Phone Insights](dashboard-design/screenshots/phone-insights.png) | ![Phone Map](dashboard-design/screenshots/phone-map.png) | ![Phone Alerts](dashboard-design/screenshots/phone-alerts.png) | ![Phone More](dashboard-design/screenshots/phone-more-sheet.png) |
 
 ### Arti warna status
 
 Status selalu disertai simbol dan teks, bukan warna saja.
 
 | Status | Label | Warna | Kapan |
-|---|---|---|---|
-| Normal | ✓ Normal | Hijau | Nilai di dalam rentang normal |
-| Waspada | ! Waspada | Kuning | Di dalam rentang, tetapi kurang dari 10% lebar rentang dari batas |
-| Di luar rentang | ▲ Di luar rentang | Merah | Nilai melewati batas bawah atau atas |
+| --- | --- | --- | --- |
+| Normal | ✓ Normal | Hijau tosca `#12A583` | Nilai di dalam rentang normal |
+| Waspada | ! Waspada | Kuning `#E0911F` | Di dalam rentang, tetapi kurang dari 10% lebar rentang dari batas |
+| Di luar rentang | ▲ Di luar rentang | Merah `#DA5343` | Nilai melewati batas bawah atau atas |
 | Belum ada data | Belum ada data | Abu-abu | Alat belum pernah mengirim data |
 
-### Panel admin
+### Halaman Laravel dan panel admin
 
-Halaman **Kelola alat** menyediakan panel: Integrasi alat & API, Setup WiFi alat, Rentang normal, dan registrasi alat baru.
+Halaman Laravel (Blade) tetap tersedia untuk operasional: `/` (dashboard publik), `/lokasi` (peta Leaflet + OpenStreetMap), lalu panel admin di `/admin/*`.
 
-| Panel | Isi |
-|---|---|
-| ![Kelola alat](docs/screenshots/admin-alat.png) | Integrasi alat & API, Setup WiFi alat, Rentang normal, registrasi alat baru, dan daftar alat |
+| Halaman | Alamat | Akses | Isi |
+| --- | --- | --- | --- |
+| Dashboard | `/` | Publik | Ringkasan, daftar alat, kartu parameter + sparkline, grafik tren, prediksi, riwayat |
+| Peta lokasi | `/lokasi` | Publik | Peta alat dengan titik berwarna sesuai status |
+| Login admin | `/admin/login` | Publik (form) | Masuk admin, dibatasi 5 percobaan gagal/5 menit per email+IP dan 20 percobaan/15 menit per IP |
+| Kelola alat | `/admin/devices` | Admin | Registrasi, ubah, nonaktifkan, ganti credential, hapus alat; panel Integrasi alat & API, Setup WiFi alat, dan Rentang normal |
+| Titik lokasi | `/admin/lokasi` | Admin | Tandai titik alat di peta (klik, geser, atau ketik koordinat) |
+| Setup WiFi alat | `/admin/wifi` | Admin | Panduan mode AP/Internet dan pembuat konfigurasi JSON |
+| API & integrasi | `/admin/api` | Admin | Daftar endpoint publik + ingest, contoh `curl`, dan unduh OpenAPI |
+| Audit admin | `/admin/audit` | Admin | 100 aksi terbaru: login, logout, dan perubahan data (tanpa credential/kata sandi) |
+| Setup di alat (Mode AP) | `192.168.4.1` | Lewat WiFi alat | Status, pembacaan langsung, WiFi/server, dan kalibrasi |
+| Rentang normal | `/admin/limits` | Admin | Ubah baku mutu tiap parameter |
 
-### API & integrasi
-
-Halaman **`/admin/api`** (khusus admin) merangkum endpoint publik, field `POST /api/ingest`, contoh `curl`, **contoh respons satu alat**, **template kirim data**, dan tombol unduh
-spesifikasi **OpenAPI** (`airtracking/docs/openapi.yaml`). Halaman ini juga ditautkan dari **Kelola alat** agar integrasi
-alat tidak perlu dibuka dari dokumentasi terpisah.
-
-![API & integrasi](docs/screenshots/admin-api.png)
+Dashboard Laravel memakai data contoh bila server belum terhubung dan menampilkan penanda **"Data contoh, server belum terhubung"**. Detail halaman dijelaskan di [`docs/TAMPILAN.md`](docs/TAMPILAN.md).
 
 ### Halaman setup alat (Mode AP)
 
@@ -122,21 +125,7 @@ Selain web server, alat sendiri punya halaman web saat **switch AP ON**. HP ters
 - pengaturan WiFi lokasi, identitas alat, credential, alamat server, protokol, dan interval kirim,
 - ukur penuh dan kalibrasi pH, EC, dan kekeruhan.
 
-| Layar pertama | Seluruh halaman |
-|---|---|
-| ![Mode AP di HP](docs/screenshots/ap-mode-hp.png) | ![Mode AP lengkap](docs/screenshots/ap-mode-lengkap.png) |
-
 > Halaman ini dapat dilihat tanpa alat: buka `airtracking-firmware/ap_page.html` di browser dengan tambahan `?demo` pada alamatnya.
-
-### Tampilan di HP
-
-Menu berubah menjadi tombol burger (☰) di layar 1000 px ke bawah; grafik dan peta menjadi satu kolom di 860 px ke bawah.
-
-| Menu di HP | Dashboard di HP |
-|---|---|
-| ![Menu burger](docs/screenshots/mobile-menu.png) | ![Dashboard di HP](docs/screenshots/mobile.png) |
-
-Bila server tidak terjangkau, dashboard memakai data contoh dan menampilkan penanda **"Data contoh, server belum terhubung"**.
 
 ## Arsitektur
 
@@ -155,7 +144,7 @@ ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
 ```
 app/         controller, model, middleware, service (MeasurementIngestor, Quality)
 database/    migrasi dan seeder (rentang normal awal, data demo)
-docs/        skema database, panduan tampilan, screenshots
+docs/        skema database, panduan tampilan
 dashboard-design/  desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/
 public/      aset CSS dan JS dashboard
 resources/   tampilan (Blade), CSS, JS
