@@ -9,7 +9,7 @@ const hPath = path.join(__dirname, 'controller', 'ap_page.h');
 
 const html = fs.readFileSync(htmlPath, 'utf8').replace(/\r\n/g, '\n');
 
-const header = `// ap_page.h — halaman mode AP (192.168.4.1): SATU HTML untuk Controller + Sensor node. Tema putih-biru sama dengan web AirTracking.
+const header = `// ap_page.h — halaman mode AP (192.168.4.1): SATU HTML untuk Controller + Sensor node. Tema biru-putih AirTracking (dashboard-design/DESIGN.md), self-contained.
 // DIHASILKAN dari ../ap_page.html (sumber utama; bisa dibuka di browser, tambahkan ?demo untuk data contoh).
 // JANGAN EDIT LANGSUNG: jalankan \`node sync-ap-page.js\` dari airtracking-firmware/ setelah mengubah ap_page.html.
 // Tanpa file/font eksternal (AP tidak punya internet): font Outfit dipakai bila terpasang, selain itu sistem.

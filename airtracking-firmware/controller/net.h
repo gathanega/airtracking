@@ -14,10 +14,11 @@
 
 enum SendResult { SEND_OK, SEND_FAIL, SEND_AUTH, SEND_REJECT };
 String g_lastNetErr;
-// true bila pengiriman TERAKHIR ditolak karena TLS tidak bisa diverifikasi (ROOT_CA kosong, ALLOW_INSECURE_TLS 0).
-// Dibaca oleh ap_mode.h untuk ditampilkan sebagai peringatan di halaman AP.
+// true bila pengiriman terakhir ditolak karena TLS tidak bisa diverifikasi (ROOT_CA kosong, ALLOW_INSECURE_TLS 0).
 bool g_tlsBlocked = false;
+int g_batPct = -1;                       // persen baterai untuk payload (diisi runCycle)
 
+// ---------- WiFi ----------
 bool wifiConnect(uint32_t timeoutMs = WIFI_TIMEOUT_MS) {
   if (cfg.ssid.isEmpty()) return false;
   WiFi.mode(WIFI_STA);
@@ -31,9 +32,8 @@ bool wifiConnect(uint32_t timeoutMs = WIFI_TIMEOUT_MS) {
 }
 void wifiOff() { WiFi.disconnect(true, false); WiFi.mode(WIFI_OFF); }
 
-// ---------- Payload sesuai format web airtracking ----------
+// ---------- Payload sesuai format web AirTracking ----------
 // Header: id, key, loc, fw, bat, cal_ph, cal_ec, sd_pending (objek TERBUKA, tanpa '}').
-int g_batPct = -1;
 String payloadHeader(uint32_t sdPending) {
   String h = "{" + jStr("id", cfg.devId) + "," + jStr("key", cfg.key);
   if (cfg.loc.length()) h += "," + jStr("loc", cfg.loc);
@@ -44,49 +44,64 @@ String payloadHeader(uint32_t sdPending) {
   h += "," + jInt("sd_pending", (long)sdPending);
   return h;
 }
+
 // 1 data -> format datar ({"id":..,"ph":..}); banyak data -> "records":[...]
 String buildPayload(const String* lines, int n, uint32_t sdPending) {
   String h = payloadHeader(sdPending);
-  if (n == 1) return h + "," + lines[0].substring(1);             // gabung ke objek yang sama
+  if (n == 1) return h + "," + lines[0].substring(1);            // gabung ke objek yang sama
   h += ",\"records\":[";
-  for (int i = 0; i < n; i++) { if (i) h += ","; h += lines[i]; }
+  for (int i = 0; i < n; i++) {
+    if (i) h += ",";
+    h += lines[i];
+  }
   return h + "]}";
 }
 
 // Skema bawaan HARUS https:// (bukan http://) agar credential alat tidak terkirim polos
 // saat admin lupa menulis skema di alamat server.
 String httpUrl() {
-  String u = cfg.server; u.trim();
+  String u = cfg.server;
+  u.trim();
   if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
   int schemeEnd = u.indexOf("://") + 3;
   if (u.indexOf('/', schemeEnd) < 0) u += API_PATH;
   return u;
 }
 
-// Tolak kirim bila https tanpa verifikasi sertifikat, kecuali ALLOW_INSECURE_TLS 1 (uji bench saja).
-// Mengirim credential lewat TLS yang tidak diverifikasi sama bahayanya dengan mengirim lewat HTTP polos (MITM).
+// Tolak kirim bila TLS tidak terverifikasi, kecuali ALLOW_INSECURE_TLS 1 (uji bench saja).
+// Mengirim credential lewat TLS yang tidak diverifikasi sama bahayanya dengan HTTP polos (MITM).
+static bool tlsPrepare(WiFiClientSecure& secure, const char* blockedMsg) {
+  if (strlen(ROOT_CA)) {
+    secure.setCACert(ROOT_CA);
+    return true;
+  }
+  if (ALLOW_INSECURE_TLS) {
+    secure.setInsecure();
+    Serial.println("[tls] PERINGATAN: ALLOW_INSECURE_TLS=1, sertifikat TIDAK diverifikasi (mode bench)");
+    return true;
+  }
+  g_lastNetErr = blockedMsg;
+  g_tlsBlocked = true;
+  Serial.println("[tls] DITOLAK: " + g_lastNetErr);
+  return false;
+}
+
 SendResult httpSend(const String& body) {
   String url = httpUrl();
   bool https = url.startsWith("https://");
   g_tlsBlocked = false;
   WiFiClient plain;
   WiFiClientSecure secure;
-  if (https) {
-    if (strlen(ROOT_CA)) {
-      secure.setCACert(ROOT_CA);
-    } else if (ALLOW_INSECURE_TLS) {
-      secure.setInsecure();
-      Serial.println("[tls] PERINGATAN: ALLOW_INSECURE_TLS=1, sertifikat TIDAK diverifikasi (mode bench)");
-    } else {
-      g_lastNetErr = "TLS tidak terverifikasi: ROOT_CA kosong. Isi ROOT_CA atau set ALLOW_INSECURE_TLS 1 hanya untuk bench.";
-      g_tlsBlocked = true;
-      Serial.println("[tls] DITOLAK: " + g_lastNetErr);
-      return SEND_FAIL;
-    }
+  if (https && !tlsPrepare(secure, "TLS tidak terverifikasi: ROOT_CA kosong. Isi ROOT_CA atau set ALLOW_INSECURE_TLS 1 hanya untuk bench.")) {
+    return SEND_FAIL;
   }
+
   HTTPClient http;
   http.setTimeout(12000);
-  if (!http.begin(https ? (WiFiClient&)secure : plain, url)) { g_lastNetErr = "URL server tidak valid"; return SEND_FAIL; }
+  if (!http.begin(https ? (WiFiClient&)secure : plain, url)) {
+    g_lastNetErr = "URL server tidak valid";
+    return SEND_FAIL;
+  }
   http.addHeader("Content-Type", "application/json");
   int code = http.POST(body);
   String resp = code > 0 ? http.getString() : "";
@@ -100,30 +115,28 @@ SendResult httpSend(const String& body) {
 }
 
 #if USE_MQTT
-// Sama seperti HTTP: tolak kirim bila broker tidak memakai TLS terverifikasi, kecuali ALLOW_INSECURE_TLS 1.
-// Username/password MQTT = ID alat/credential, jadi mqtt:// polos membocorkan credential seperti HTTP polos.
+// Sama seperti HTTP: tolak kirim bila broker tidak memakai TLS terverifikasi.
+// Username/password MQTT = ID alat/credential, jadi mqtt:// polos membocorkan credential.
 SendResult mqttSend(const String* lines, int n, uint32_t sdPending) {
-  String host = cfg.server; host.trim();
-  bool tls = !host.startsWith("mqtt://");     // bawaan: anggap TLS kecuali ditulis eksplisit mqtt://
+  String host = cfg.server;
+  host.trim();
+  bool tls = !host.startsWith("mqtt://");                      // bawaan: anggap TLS kecuali ditulis eksplisit mqtt://
   if (host.startsWith("mqtts://")) host = host.substring(8);
   else if (host.startsWith("mqtt://")) host = host.substring(7);
-  int slash = host.indexOf('/'); if (slash >= 0) host = host.substring(0, slash);
+  int slash = host.indexOf('/');
+  if (slash >= 0) host = host.substring(0, slash);
   uint16_t port = tls ? 8883 : 1883;
   int colon = host.lastIndexOf(':');
-  if (colon > 0) { port = host.substring(colon + 1).toInt(); host = host.substring(0, colon); }
+  if (colon > 0) {
+    port = (uint16_t)host.substring(colon + 1).toInt();
+    host = host.substring(0, colon);
+  }
 
-  WiFiClient plain; WiFiClientSecure secure;
   g_tlsBlocked = false;
+  WiFiClient plain;
+  WiFiClientSecure secure;
   if (tls) {
-    if (strlen(ROOT_CA)) {
-      secure.setCACert(ROOT_CA);
-    } else if (ALLOW_INSECURE_TLS) {
-      secure.setInsecure();
-      Serial.println("[tls] PERINGATAN: ALLOW_INSECURE_TLS=1, MQTT TLS tidak diverifikasi (mode bench)");
-    } else {
-      g_lastNetErr = "MQTT TLS tidak terverifikasi: ROOT_CA kosong. Tulis mqtt:// hanya untuk bench lokal dengan ALLOW_INSECURE_TLS 1.";
-      g_tlsBlocked = true;
-      Serial.println("[tls] DITOLAK: " + g_lastNetErr);
+    if (!tlsPrepare(secure, "MQTT TLS tidak terverifikasi: ROOT_CA kosong. Tulis mqtt:// hanya untuk bench lokal dengan ALLOW_INSECURE_TLS 1.")) {
       return SEND_FAIL;
     }
   } else if (!ALLOW_INSECURE_TLS) {
@@ -132,20 +145,26 @@ SendResult mqttSend(const String* lines, int n, uint32_t sdPending) {
     Serial.println("[tls] DITOLAK: " + g_lastNetErr);
     return SEND_FAIL;
   }
+
   PubSubClient mqtt(tls ? (Client&)secure : (Client&)plain);
   mqtt.setServer(host.c_str(), port);
   mqtt.setBufferSize(1024);
   mqtt.setSocketTimeout(10);
-  // username = ID alat, password = credential (sesuaikan dengan konfigurasi broker)
+  // username = ID alat, password = credential
   if (!mqtt.connect(("airtrack-" + cfg.devId).c_str(), cfg.devId.c_str(), cfg.key.c_str())) {
     g_lastNetErr = "MQTT gagal tersambung (rc=" + String(mqtt.state()) + ")";
     return SEND_FAIL;
   }
-  char topic[64]; snprintf(topic, sizeof(topic), MQTT_TOPIC_FMT, cfg.devId.c_str());
+  char topic[64];
+  snprintf(topic, sizeof(topic), MQTT_TOPIC_FMT, cfg.devId.c_str());
   SendResult res = SEND_OK;
   for (int i = 0; i < n; i++) {
     String p = buildPayload(&lines[i], 1, sdPending + (n - 1 - i));
-    if (!mqtt.publish(topic, p.c_str())) { g_lastNetErr = "MQTT publish gagal"; res = SEND_FAIL; break; }
+    if (!mqtt.publish(topic, p.c_str())) {
+      g_lastNetErr = "MQTT publish gagal";
+      res = SEND_FAIL;
+      break;
+    }
     mqtt.loop();
   }
   mqtt.disconnect();
@@ -163,31 +182,43 @@ SendResult sendChunk(const String* lines, int n, uint32_t sdPendingAfter) {
 // Kirim seluruh antrean SD (atau satu data langsung bila tanpa SD). Return jumlah baris terkirim.
 uint32_t flushPending(const String* directLine = nullptr) {
   if (!sdOk) {
-    if (directLine) { SendResult r = sendChunk(directLine, 1, 0); return r == SEND_OK ? 1 : 0; }
-    return 0;
+    if (!directLine) return 0;
+    return sendChunk(directLine, 1, 0) == SEND_OK ? 1 : 0;
   }
   if (!SD.exists(PENDING_FILE)) return 0;
   File f = SD.open(PENDING_FILE, FILE_READ);
   if (!f) return 0;
-  uint32_t total = 0, sent = 0, consumed = 0;
-  while (f.available()) { String l = f.readStringUntil('\n'); l.trim(); if (l.length() > 2) total++; }
+
+  uint32_t total = 0;
+  while (f.available()) {
+    String l = f.readStringUntil('\n');
+    l.trim();
+    if (l.length() > 2 && l[0] == '{') total++;
+  }
   f.seek(0);
 
-  String chunk[SEND_CHUNK];
+  uint32_t sent = 0, consumed = 0;
   while (f.available()) {
+    String chunk[SEND_CHUNK];
     int n = 0;
     while (n < SEND_CHUNK && f.available()) {
-      String l = f.readStringUntil('\n'); l.trim();
+      String l = f.readStringUntil('\n');
+      l.trim();
       if (l.length() > 2 && l[0] == '{') chunk[n++] = l;
     }
+    if (n == 0) { consumed = f.position(); break; }
     uint32_t pos = f.position();
-    if (n == 0) { consumed = pos; break; }
     SendResult r = sendChunk(chunk, n, total - sent - n);
-    if (r == SEND_OK) { sent += n; consumed = pos; }
-    else if (r == SEND_REJECT) {                                  // jangan biarkan data buruk menyumbat antrean
+    if (r == SEND_OK) {
+      sent += n;
+      consumed = pos;
+    } else if (r == SEND_REJECT) {                             // jangan biarkan data buruk menyumbat antrean
       for (int i = 0; i < n; i++) sdAppendLine(REJECT_FILE, chunk[i]);
-      sent += n; consumed = pos;
-    } else break;                                                  // gagal/401: sisakan di SD, coba lagi nanti
+      sent += n;
+      consumed = pos;
+    } else {
+      break;                                                   // gagal/401: sisakan di SD, coba lagi nanti
+    }
   }
   f.close();
   pendingConsume(consumed);

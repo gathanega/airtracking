@@ -95,7 +95,7 @@ timer / tombol ──► CONTROLLER (bangun)
 ## Format data (sama dengan web)
 
 ```json
-{"id":"AIR-01","key":"<credential>","loc":"LOK-01","fw":"1.0.0","bat":87,"cal_ph":"2026-10-19","cal_ec":"2026-10-19","sd_pending":0,
+{"id":"AIR-01","key":"<credential>","loc":"LOK-01","fw":"1.2.0","bat":87,"cal_ph":"2026-10-19","cal_ec":"2026-10-19","sd_pending":0,
  "ts":"2026-10-19T02:30:00Z","ph":7.12,"ec":420.4,"tds":210.2,"do":null,"temp":27.50,"turb":3.2}
 ```
 
@@ -114,7 +114,7 @@ Banyak data (antrean SD): sama, tetapi nilai sensor diganti `"records":[{"ts":..
 ```
 
 - **Switch ON** (alat tidur pun akan bangun): controller memancarkan WiFi **`AirTrack-<ID>`**, menyalakan rail 5V, dan **menahan sensor node tetap bangun**.
-  LCD (bila rail 5V siap) menampilkan `MODE AP`. Selama switch ON alat tidak mengukur terjadwal dan tidak mengirim data.
+  LCD (bila rail 5V siap) menampilkan SSID AP dan sandinya. Selama switch ON alat tidak mengukur terjadwal dan tidak mengirim data.
 - **Switch OFF**: AP ditutup, node ditidurkan, lalu controller **langsung ukur + kirim** ke server (cek “Sinkron terakhir” di dashboard), kemudian tidur seperti biasa.
 - Bila switch dibiarkan ON dan halaman tidak dipakai **30 menit** (`AP_SWITCH_IDLE_MS`), AP ditutup sendiri untuk menghemat baterai. Untuk membuka lagi: OFF-kan lalu ON-kan switch.
 - Tanpa switch pun, alat yang **belum dikonfigurasi** tetap masuk AP, dan AP otomatis terbuka 5 menit setelah WiFi gagal 3 siklus berturut-turut.
@@ -141,8 +141,9 @@ Langkah setup:
 6. Geser **switch AP ke OFF**. Alat masuk mode Internet dan mengirim data.
 
 WiFi dan credential disimpan di NVS alat; halaman tidak pernah menampilkannya kembali.
-AP tidak punya internet, jadi font Outfit hanya dipakai bila terpasang di HP (selain itu font sistem).
-Halaman diubah di `ap_page.html` (sumber tunggal), lalu regenerasi header dengan `node sync-ap-page.js` dari folder
+AP tidak punya internet, jadi halaman memakai sistem desain AirTracking (biru-putih, latar biru es, kartu putih, hero biru azure,
+logo tetes air) tanpa aset eksternal: Sora/DM Sans dipakai bila terpasang di HP, selain itu font sistem. Halaman di-minify (satu baris CSS/JS)
+agar hemat flash: edit `ap_page.html` (sumber tunggal), lalu regenerasi header dengan `node sync-ap-page.js` dari folder
 `airtracking-firmware/` (jangan edit `controller/ap_page.h` langsung).
 
 ## Tombol di lapangan
@@ -151,7 +152,7 @@ Halaman diubah di `ap_page.html` (sumber tunggal), lalu regenerasi header dengan
 |---|---|
 | SWITCH AP (GPIO13) | ON = mode AP (satu halaman untuk controller + sensor node) · OFF = mode Internet |
 | UKUR (GPIO32) | tekan = ukur & kirim sekarang |
-| LCD (GPIO33) | tekan = LCD menyala 30 detik (rail 5V ON); tekan lagi = halaman berikut (nilai · turbidity/DO · baterai/SD/WiFi · jam WIB). Saat LCD menyala, tombol UKUR = ukur dengan layar aktif |
+| LCD (GPIO33) | tekan = LCD menyala 30 detik (rail 5V ON); tekan lagi = halaman berikut (nilai · kekeruhan/DO · baterai/SD/WiFi · jam WIB · FW/jadwal berikutnya). Saat LCD menyala, tombol UKUR = ukur dengan layar aktif |
 
 ## Kalibrasi (lewat halaman AP)
 
@@ -189,13 +190,13 @@ Untuk produksi jangan set `ALLOW_INSECURE_TLS 1`.
 
 ## Uji kompilasi tanpa hardware
 
-Diuji pada 2026-11-08 dengan `arduino-cli 1.5.1`, core **esp32:esp32 3.3.12**, board
+Diuji pada 2026-12-23 dengan `arduino-cli 1.6.1`, core **esp32:esp32 3.3.12**, board
 `esp32:esp32:esp32doit-devkit-v1` (DOIT ESP32 DEVKIT V1):
 
 | Sketch | Flash terpakai | RAM global | Hasil |
 |---|---|---|---|
-| `controller` | 1.216.492 / 1.310.720 byte (**92%**) | 51.784 / 327.680 byte (15%) | **OK** |
-| `sensor_node` | 337.140 / 1.310.720 byte (25%) | 23.836 / 327.680 byte (7%) | **OK** |
+| `controller` | 1.255.428 / 1.310.720 byte (**95%**) | 51.784 / 327.680 byte (15%) | **OK** |
+| `sensor_node` | 337.120 / 1.310.720 byte (25%) | 23.836 / 327.680 byte (7%) | **OK** |
 
 Tidak ada error atau warning dari kode proyek. Warning yang muncul hanya dari library pihak ketiga
 (`LiquidCrystal I2C` memakai konstanta `B00000001` yang deprecated, `OneWire` punya `#undef` dengan token tambahan,
@@ -216,11 +217,11 @@ arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 sensor_node
 node check-ap-page.js    # ap_page.html harus identik dengan controller/ap_page.h
 ```
 
-JavaScript halaman AP (satu blok `<script>`, ±8,9 KB) juga lolos `node --check`.
+JavaScript halaman AP (satu blok `<script>`, ±22,8 KB) juga lolos `node --check`.
 
 `controller/protocol.h` dan `sensor_node/protocol.h` juga sudah dicek identik (SHA-256 sama). Varian **`USE_DO 1`**
-(jalur sensor DO fase 2) untuk kedua sketch juga berhasil dikompilasi: controller 1.216.488 byte (92%), sensor node
-338.792 byte (25%).
+(jalur sensor DO fase 2) untuk kedua sketch juga berhasil dikompilasi: controller 1.255.424 byte (95%), sensor node
+338.776 byte (25%).
 
 ## Checklist uji bench (wajib dijalankan di hardware)
 
@@ -244,6 +245,7 @@ Kompilasi sudah lolos, tetapi firmware belum dijalankan di hardware. Setelah per
   (3) mode AP (switch ON → kedua kartu Online, pembacaan langsung bergerak; switch OFF → alat ukur+kirim); (4) kirim ke server lokal (`php artisan serve --host=0.0.0.0`, alamat `http://IP-laptop:8000/api/ingest`).
 - **Interval minimum 60 detik** (web admin mengizinkan 10) karena sensor perlu ±45 detik aktif; default 900 detik (15 menit, sama dengan sheet Anggaran Daya).
 - **Switch AP:** tambahan hardware baru (belum ada di BOM/Pinout): 1 slide switch + resistor pull-down 10 kΩ di GPIO13 controller. Tombol ukur tidak lagi dipakai untuk masuk AP.
+- **Penting — wake dari switch AP:** GPIO13 **bukan RTC GPIO** di ESP32 klasik, jadi `ext1` deep-sleep tidak bisa dibangunkan oleh switch AP (hanya tombol GPIO32/33 dan timer). Alat tetap bangun sesuai jadwal; untuk wake langsung dari switch, pindahkan switch ke GPIO RTC (32–39) yang masih bebas.
 - **Mode AP lebih boros daya:** WiFi AP, rail 5V, dan sensor node menyala terus selama switch ON. Jangan dibiarkan ON di lapangan.
 - **DO:** dokumen perencanaan menyebut RS232, daftar komponen RS485 — firmware mengikuti RS485.
 - **HTTPS/TLS:** bawaan sekarang **https://** bila alamat server tidak menulis skema. Isi `ROOT_CA` (PEM root CA server)

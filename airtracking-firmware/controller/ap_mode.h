@@ -19,24 +19,27 @@ static WebServer apServer(80);
 static DNSServer apDns;
 static uint32_t apLastActivity = 0;
 static uint32_t apRebootAt = 0;
-static bool apBySwitch = false;      // true: AP dibuka lewat switch, ditutup saat switch OFF (tanpa restart)
+static bool apBySwitch = false;       // true: AP dibuka lewat switch, ditutup saat switch OFF (tanpa restart)
 static bool apRoutesSet = false;
-static String apSessionToken;        // token acak per sesi AP; wajib disertakan di header X-Air-Token untuk POST
+static String apSessionToken;         // token acak per sesi AP; wajib di header X-Air-Token untuk POST
 
 static void apTouch() { apLastActivity = millis(); }
 static void apJson(int code, const String& body) { apTouch(); apServer.send(code, "application/json", body); }
 
 // Tolak permintaan POST yang mengubah state (config/kalibrasi/reboot/ukur) tanpa token sesi yang benar.
-// Mencegah klien lain di WiFi AP yang sama (maks AP_MAX_CLIENTS) memicu perubahan tanpa membuka halaman dulu.
 static bool apRequireToken() {
-  if (apServer.header("X-Air-Token") == apSessionToken && apSessionToken.length()) return true;
+  if (apSessionToken.length() && apServer.header("X-Air-Token") == apSessionToken) return true;
   apServer.send(401, "application/json", "{\"ok\":false,\"err\":\"token sesi tidak valid, muat ulang halaman\"}");
   return false;
 }
 
 static String apSsid() {
   String id = cfg.devId;
-  if (id.isEmpty()) { id = WiFi.macAddress(); id.replace(":", ""); id = id.substring(id.length() - 4); }
+  if (id.isEmpty()) {
+    id = WiFi.macAddress();
+    id.replace(":", "");
+    id = id.substring(id.length() - 4);
+  }
   return "AirTrack-" + id;
 }
 
@@ -44,6 +47,7 @@ static void apHandleRoot() {
   apTouch();
   String html = FPSTR(AP_PAGE);
   html.replace("__AP_TOKEN__", apSessionToken);
+  apServer.sendHeader("Cache-Control", "no-store");
   apServer.send(200, "text/html; charset=utf-8", html);
 }
 
@@ -53,16 +57,16 @@ static String ctrlStatusJson(bool full) {
   uint32_t e = nowEpoch();
   String o = "{" + jStr("id", cfg.devId) + "," + jStr("fw", FW_VERSION) + "," + jStr("time", e ? isoUtc(e) : "") + ",";
   o += jInt("bat", vbatToPct(vb)) + "," + jNum("vbat", vb, 2) + ",";
-  o += String("\"sw\":") + (btn(PIN_SW_AP) ? "true" : "false") + ",";
+  o += jBool("sw", btn(PIN_SW_AP)) + ",";
   if (full) {
-    o += String("\"sd\":") + (sdOk ? "true" : "false") + "," + jInt("pending", pendingCount()) + ",";
+    o += jBool("sd", sdOk) + "," + jInt("pending", (long)pendingCount()) + ",";
     o += jStr("cal_ph", cfg.calPh) + "," + jStr("cal_ec", cfg.calEc) + ",";
-    o += String("\"configured\":") + (cfgConfigured() ? "true" : "false") + ",";
+    o += jBool("configured", cfgConfigured()) + ",";
     // tls: "ok" = ROOT_CA terisi, "bench" = ALLOW_INSECURE_TLS 1 (tidak aman, hanya uji), "blocked" = kirim ditolak
     String tls = strlen(ROOT_CA) ? "ok" : (ALLOW_INSECURE_TLS ? "bench" : "blocked");
     o += jStr("tls", tls) + ",";
   }
-  o += String("\"ap_switch\":") + (apBySwitch ? "true" : "false") + "}";
+  o += jBool("ap_switch", apBySwitch) + "}";
   return o;
 }
 
@@ -98,11 +102,13 @@ static void apHandleScan() {
     String s = WiFi.SSID(i);
     if (s.isEmpty()) continue;
     bool dup = false;
-    for (int j = 0; j < i; j++) if (WiFi.SSID(j) == s) { dup = true; break; }
+    for (int j = 0; j < i; j++) {
+      if (WiFi.SSID(j) == s) { dup = true; break; }
+    }
     if (dup) continue;
     if (!first) o += ",";
     first = false;
-    o += "{" + jStr("ssid", s) + "," + jInt("rssi", WiFi.RSSI(i)) + ",\"enc\":" + (WiFi.encryptionType(i) != WIFI_AUTH_OPEN ? "true" : "false") + "}";
+    o += "{" + jStr("ssid", s) + "," + jInt("rssi", WiFi.RSSI(i)) + "," + jBool("enc", WiFi.encryptionType(i) != WIFI_AUTH_OPEN) + "}";
   }
   WiFi.scanDelete();
   apJson(200, o + "]");
@@ -111,21 +117,29 @@ static void apHandleScan() {
 static void apHandleGetConfig() {
   String o = "{" + jStr("ssid", cfg.ssid) + "," + jStr("id", cfg.devId) + "," + jStr("loc", cfg.loc) + ",";
   o += jStr("proto", cfg.proto) + "," + jStr("server", cfg.server) + "," + jInt("interval", cfg.intervalS) + ",";
-  o += String("\"has_pass\":") + (cfg.pass.length() ? "true" : "false") + ",";
-  o += String("\"has_key\":") + (cfg.key.length() ? "true" : "false") + "}";
-  apJson(200, o);          // pass dan key TIDAK pernah dikembalikan
+  o += jBool("has_pass", cfg.pass.length() > 0) + "," + jBool("has_key", cfg.key.length() > 0) + "}";
+  apJson(200, o);                       // pass dan key TIDAK pernah dikembalikan
 }
 
 static void apHandleSetConfig() {
   if (!apRequireToken()) return;
   String ssid = apServer.arg("ssid"), id = apServer.arg("id"), server = apServer.arg("server");
   String proto = apServer.arg("proto"), pass = apServer.arg("pass"), key = apServer.arg("key"), loc = apServer.arg("loc");
-  ssid.trim(); id.trim(); server.trim(); loc.trim();
-  if (ssid.isEmpty() || id.isEmpty() || server.isEmpty()) { apJson(400, "{\"ok\":false,\"err\":\"SSID, ID alat, dan server wajib diisi\"}"); return; }
-  if (id.length() > 32 || loc.length() > 32 || key.length() > 128) { apJson(400, "{\"ok\":false,\"err\":\"Isian terlalu panjang\"}"); return; }
-  if (key.isEmpty() && cfg.key.isEmpty()) { apJson(400, "{\"ok\":false,\"err\":\"Credential wajib diisi\"}"); return; }
-
-  if (pass.isEmpty() && ssid != cfg.ssid) cfg.pass = "";     // WiFi baru tanpa sandi = jaringan terbuka
+  ssid.trim(); id.trim(); server.trim(); loc.trim(); proto.trim();
+  // Sandi WiFi dan credential sengaja tidak di-trim (spasi di awal/akhir bisa bagian dari nilai).
+  if (ssid.isEmpty() || id.isEmpty() || server.isEmpty()) {
+    apJson(400, "{\"ok\":false,\"err\":\"SSID, ID alat, dan server wajib diisi\"}");
+    return;
+  }
+  if (id.length() > 32 || loc.length() > 32 || key.length() > 128) {
+    apJson(400, "{\"ok\":false,\"err\":\"Isian terlalu panjang\"}");
+    return;
+  }
+  if (key.isEmpty() && cfg.key.isEmpty()) {
+    apJson(400, "{\"ok\":false,\"err\":\"Credential wajib diisi\"}");
+    return;
+  }
+  if (pass.isEmpty() && ssid != cfg.ssid) cfg.pass = "";      // WiFi baru tanpa sandi = jaringan terbuka
   if (pass.length()) cfg.pass = pass;
   cfg.ssid = ssid;
   cfg.devId = id;
@@ -135,9 +149,10 @@ static void apHandleSetConfig() {
   cfg.server = server;
   cfg.intervalS = constrain((uint32_t)apServer.arg("interval").toInt(), (uint32_t)MIN_INTERVAL_S, (uint32_t)MAX_INTERVAL_S);
   cfgSave();
-  g_nextDue = 0; g_failCount = 0;
+  g_nextDue = 0;
+  g_failCount = 0;
   if (apBySwitch) {
-    apJson(200, "{\"ok\":true,\"reboot\":false}");   // tetap di mode AP; mode Internet mulai saat switch di-OFF-kan
+    apJson(200, "{\"ok\":true,\"reboot\":false}");            // tetap di mode AP; mulai Internet saat switch OFF
   } else {
     apJson(200, "{\"ok\":true,\"reboot\":true}");
     apRebootAt = millis() + 1500;
@@ -147,7 +162,8 @@ static void apHandleSetConfig() {
 static void apHandleMeasure() {
   if (!apRequireToken()) return;
   apTouch();
-  NodeReading r; String err;
+  NodeReading r;
+  String err;
   bool ok = takeMeasurement(r, err);
   apTouch();
   if (ok) apServer.send(200, "application/json", g_nodeReply);
@@ -172,9 +188,16 @@ static void apHandleCal() {
 
   uint32_t e = nowEpoch();
   String today = e ? dateUtc(e) : "";
-  String detail; float v;
-  if (t == "ph7" || t == "ph4") { if (today.length()) cfg.calPh = today; if (jGetNum(reply, "mv", v)) detail = String(v, 0) + " mV"; }
-  if (t == "ec")   { if (today.length()) cfg.calEc = today; if (jGetNum(reply, "k", v)) detail = "K = " + String(v, 3); }
+  String detail;
+  float v;
+  if (t == "ph7" || t == "ph4") {
+    if (today.length()) cfg.calPh = today;
+    if (jGetNum(reply, "mv", v)) detail = String(v, 0) + " mV";
+  }
+  if (t == "ec") {
+    if (today.length()) cfg.calEc = today;
+    if (jGetNum(reply, "k", v)) detail = "K = " + String(v, 3);
+  }
   if (t == "turb" && jGetNum(reply, "v0", v)) detail = "V0 = " + String(v, 2) + " V";
   if (t == "reset") { cfg.calPh = ""; cfg.calEc = ""; }
   cfgSave();
@@ -183,23 +206,34 @@ static void apHandleCal() {
 
 static void apHandleReboot() {
   if (!apRequireToken()) return;
-  apJson(200, "{\"ok\":true}"); apRebootAt = millis() + 800;
+  apJson(200, "{\"ok\":true}");
+  apRebootAt = millis() + 800;
 }
 
-static void apNotFound() {                 // captive portal: arahkan semua ke halaman setup
+static void apNotFound() {                               // captive portal: arahkan semua ke halaman setup
   apTouch();
   apServer.sendHeader("Location", "http://192.168.4.1/", true);
   apServer.send(302, "text/plain", "");
 }
 
-// Jalankan AP.
-//  bySwitch=true : terbuka selama switch ON; ditutup saat switch OFF (return true) atau idleMs tanpa aktivitas (return false).
-//  bySwitch=false: tanpa switch. forever=true tidak pernah timeout (alat belum dikonfigurasi, simpan = restart).
+// Jalankan AP sampai ditutup.
+//  bySwitch=true : terbuka selama switch ON; return true bila switch OFF, false bila idle.
+//  bySwitch=false: return false saat idleMs habis; forever=true tidak pernah timeout (alat belum dikonfigurasi).
 bool runApMode(uint32_t idleMs, bool forever, bool bySwitch = false) {
   apBySwitch = bySwitch;
   apRebootAt = 0;
-  String apPass = apPassEnsure();                 // sandi unik per alat, dibuat sekali dan disimpan di NVS
-  { uint8_t buf[8]; esp_fill_random(buf, sizeof(buf)); apSessionToken = ""; for (int i = 0; i < 8; i++) { char h[3]; snprintf(h, 3, "%02x", buf[i]); apSessionToken += h; } }
+  String apPass = apPassEnsure();                       // sandi unik per alat, dibuat sekali dan disimpan di NVS
+  {
+    uint8_t buf[8];
+    esp_fill_random(buf, sizeof(buf));
+    apSessionToken = "";
+    apSessionToken.reserve(16);
+    for (int i = 0; i < 8; i++) {
+      char h[3];
+      snprintf(h, sizeof(h), "%02x", buf[i]);
+      apSessionToken += h;
+    }
+  }
   Serial.println(String("[ap] mode AP") + (bySwitch ? " (switch): " : ": ") + apSsid());
   Serial.println("[ap] sandi WiFi: " + apPass + "  (lihat juga LCD)");
   WiFi.mode(WIFI_AP_STA);
@@ -207,12 +241,13 @@ bool runApMode(uint32_t idleMs, bool forever, bool bySwitch = false) {
   delay(200);
   apDns.start(53, "*", WiFi.softAPIP());
 
-  // Rail 5V ON + Sensor node ditahan bangun selama AP, supaya halaman bisa membaca/mengkalibrasi tanpa menunggu
-  g_keep5v = true; g_nodeHold = true;
+  // Rail 5V ON + Sensor node ditahan bangun selama AP, supaya halaman bisa membaca/mengkalibrasi.
+  g_keep5v = true;
+  g_nodeHold = true;
   rail5v(true);
   delay(RAIL_SETTLE_MS);
-  if (lcdBegin()) lcdMsg(apSsid(), "Sandi: " + apPass);
-  { String r, e; nodeQuick("status", r, e, 3000); }       // bangunkan node; bila gagal halaman menampilkan Offline
+  if (lcdBegin()) lcdMsg(apSsid(), "PW " + apPass);
+  { String r, e; nodeQuick("status", r, e, 3000); }    // bangunkan node; bila gagal halaman menampilkan Offline
 
   if (!apRoutesSet) {
     static const char* hdrs[] = {"X-Air-Token"};
@@ -237,26 +272,34 @@ bool runApMode(uint32_t idleMs, bool forever, bool bySwitch = false) {
   uint32_t offSince = 0;
   while (true) {
     if (bySwitch) {
-      if (!btn(PIN_SW_AP)) {                                  // switch OFF stabil 300 ms = keluar dari mode AP
+      if (!btn(PIN_SW_AP)) {                            // switch OFF stabil 300 ms = keluar dari mode AP
         if (!offSince) offSince = millis();
         if (millis() - offSince > 300) { switchOff = true; break; }
-      } else offSince = 0;
+      } else {
+        offSince = 0;
+      }
       if (millis() - apLastActivity >= idleMs) break;
-    } else if (!forever && millis() - apLastActivity >= idleMs) break;
+    } else if (!forever && millis() - apLastActivity >= idleMs) {
+      break;
+    }
     apDns.processNextRequest();
     apServer.handleClient();
-    if (apRebootAt && (int32_t)(millis() - apRebootAt) >= 0) { delay(200); ESP.restart(); }
+    if (apRebootAt && (int32_t)(millis() - apRebootAt) >= 0) {
+      delay(200);
+      ESP.restart();
+    }
     delay(2);
   }
   apServer.stop();
   apDns.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
-  nodeSleep();                                                // node tidur lagi, rail dimatikan
-  g_nodeHold = false; g_keep5v = false;
+  nodeSleep();                                          // node tidur lagi, rail dimatikan
+  g_nodeHold = false;
+  g_keep5v = false;
   railsOff();
   rail5v(false);
-  if (lcd) { lcd->clear(); lcd->noBacklight(); }
+  lcdEnd();
   Serial.println(switchOff ? "[ap] ditutup (switch OFF)" : "[ap] ditutup (tidak ada aktivitas)");
   return switchOff;
 }

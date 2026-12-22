@@ -28,12 +28,17 @@ bool sdAppendLine(const char* path, const String& line) {
   return true;
 }
 
+// Hitung baris JSON valid (diawali '{') pada file antrean; 0 bila tidak ada.
 uint32_t pendingCount() {
   if (!sdOk || !SD.exists(PENDING_FILE)) return 0;
   File f = SD.open(PENDING_FILE, FILE_READ);
   if (!f) return 0;
   uint32_t n = 0;
-  while (f.available()) { String l = f.readStringUntil('\n'); l.trim(); if (l.length() > 2) n++; }
+  while (f.available()) {
+    String l = f.readStringUntil('\n');
+    l.trim();
+    if (l.length() > 2 && l[0] == '{') n++;
+  }
   f.close();
   return n;
 }
@@ -44,7 +49,7 @@ void archiveCsv(uint32_t ts, float ph, float ec, float tds, float doo, float tem
   File f = SD.open(ARCHIVE_FILE, FILE_APPEND);
   if (!f) return;
   if (fresh) f.println("ts,ph,ec_us_cm,tds_ppm,do_mg_l,temp_c,turb_ntu");
-  auto col = [&](float v, int d) { return isnan(v) ? String("") : String(v, d); };
+  auto col = [](float v, int d) { return isnan(v) ? String("") : String(v, d); };
   f.println((ts ? isoUtc(ts) : String("")) + "," + col(ph, 2) + "," + col(ec, 1) + "," + col(tds, 1) + "," +
             col(doo, 2) + "," + col(temp, 2) + "," + col(turb, 1));
   f.close();
@@ -60,8 +65,13 @@ void pendingConsume(uint32_t consumedBytes) {
   if (!dst) { src.close(); return; }
   src.seek(consumedBytes);
   uint8_t buf[256];
-  while (src.available()) { int n = src.read(buf, sizeof(buf)); if (n <= 0) break; dst.write(buf, n); }
-  src.close(); dst.close();
+  while (src.available()) {
+    int n = src.read(buf, sizeof(buf));
+    if (n <= 0) break;
+    dst.write(buf, n);
+  }
+  src.close();
+  dst.close();
   SD.remove(PENDING_FILE);
   SD.rename(PENDING_TMP, PENDING_FILE);
 }

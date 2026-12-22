@@ -4,27 +4,38 @@
 #include "protocol.h"
 #include "hw.h"
 
-struct NodeReading { float ph = NAN, ec = NAN, tds = NAN, doo = NAN, temp = NAN, turb = NAN; };
-String g_nodeReply;     // balasan mentah terakhir dari node (dipakai halaman AP)
-bool g_nodeHold = false; // true selama mode AP: node ditahan bangun, rail 5V tetap menyala
+struct NodeReading {
+  float ph = NAN, ec = NAN, tds = NAN, doo = NAN, temp = NAN, turb = NAN;
+};
+
+String g_nodeReply;       // balasan mentah terakhir dari node (dipakai halaman AP)
+bool g_nodeHold = false;  // true selama mode AP: node ditahan bangun, rail 5V tetap menyala
 
 void linkBegin() { Serial2.begin(LINK_BAUD, SERIAL_8N1, PIN_LINK_RX, PIN_LINK_TX); }
+void linkDrain() { while (Serial2.available()) Serial2.read(); }
+void linkSend(const String& s) { Serial2.print(s); Serial2.print('\n'); Serial2.flush(); }
 
+// Baca satu baris (diakhiri '\n'); baris kosong dilewati. false bila timeout.
 bool linkReadLine(String& out, uint32_t timeoutMs) {
   static String buf;
   uint32_t t0 = millis();
-  while (millis() - t0 < timeoutMs) {
+  do {
     while (Serial2.available()) {
       char c = (char)Serial2.read();
-      if (c == '\n') { out = buf; buf = ""; out.trim(); if (out.length()) return true; }
-      else if (c != '\r' && buf.length() < 300) buf += c;
+      if (c == '\r') continue;
+      if (c == '\n') {
+        out = buf;
+        buf = "";
+        out.trim();
+        if (out.length()) return true;
+        continue;
+      }
+      if (buf.length() < 320) buf += c;
     }
-    delay(2);
-  }
+    if (!Serial2.available()) delay(1);
+  } while (millis() - t0 < timeoutMs);
   return false;
 }
-void linkSend(const String& s) { Serial2.print(s); Serial2.print('\n'); Serial2.flush(); }
-void linkDrain() { while (Serial2.available()) Serial2.read(); }
 
 // Kirim perintah, tunggu balasan yang memuat "ok". Balasan lain (mis. rdy) diabaikan.
 bool nodeRequest(const String& cmd, String& reply, uint32_t timeoutMs) {
@@ -48,7 +59,8 @@ bool nodeWake() {
   for (int i = 0; i < 3; i++) {
     linkDrain();
     digitalWrite(PIN_WAKE, HIGH); delay(120); digitalWrite(PIN_WAKE, LOW);
-    String line; uint32_t t0 = millis();
+    uint32_t t0 = millis();
+    String line;
     while (millis() - t0 < 2500) {
       if (linkReadLine(line, 100)) {
         float v;
@@ -59,7 +71,10 @@ bool nodeWake() {
   return false;
 }
 
-void nodeSleep() { String r; nodeRequest("{\"c\":\"sleep\"}", r, 500); }
+void nodeSleep() {
+  String r;
+  nodeRequest("{\"c\":\"sleep\"}", r, 500);
+}
 
 // Satu sesi perintah ke node dengan rail dinyalakan. cmd = JSON perintah.
 // Saat g_nodeHold (mode AP) node tidak ditidurkan setelah perintah selesai.
@@ -88,11 +103,20 @@ bool nodeSession(const String& cmd, String& reply, uint32_t timeoutMs, bool with
 bool nodeQuick(const char* cmd, String& reply, String& err, uint32_t timeoutMs = 8000) {
   String r;
   if (!nodeRequest("{\"c\":\"ping\"}", r, 400)) {
-    if (!nodeWake()) { err = "Sensor node tidak merespons (cek kabel WAKE/TX/RX dan catu node)"; return false; }
+    if (!nodeWake()) {
+      err = "Sensor node tidak merespons (cek kabel WAKE/TX/RX dan catu node)";
+      return false;
+    }
     nodeRequest("{\"c\":\"hold\",\"v\":1}", r, 500);
   }
-  if (!nodeRequest(String("{\"c\":\"") + cmd + "\"}", reply, timeoutMs)) { err = "Sensor node tidak mengirim hasil (timeout)"; return false; }
-  if (!jGetOk(reply)) { if (!jGetStr(reply, "err", err)) err = "Node melaporkan kegagalan"; return false; }
+  if (!nodeRequest(String("{\"c\":\"") + cmd + "\"}", reply, timeoutMs)) {
+    err = "Sensor node tidak mengirim hasil (timeout)";
+    return false;
+  }
+  if (!jGetOk(reply)) {
+    if (!jGetStr(reply, "err", err)) err = "Node melaporkan kegagalan";
+    return false;
+  }
   return true;
 }
 
