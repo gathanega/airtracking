@@ -3,14 +3,30 @@
 A self-contained, static rebuild of the **Airtracking** water-quality dashboard
 ([github.com/gathanega/airtracking](https://github.com/gathanega/airtracking)),
 rebranded in **blue and white** with dedicated **desktop** and **phone** layouts.
-No build step, no Node, no runtime network calls — open `index.html` and it runs.
+No build step and no runtime network calls for the dashboard itself — open
+`index.html` and it runs. An optional small Node.js companion in [`server/`](server/)
+adds **Better Auth** sign-in, roles and shared settings.
 
 ## Open it
 
 - Double-click `index.html`, or serve the folder with any static server
   (for example `php -S localhost:8000` or `python -m http.server`).
+  Opened from `file://` (or when the auth server is unreachable) the app starts
+  in **local demo mode** as an admin with settings kept in `localStorage`.
+- For real sign-in, roles and server-synced settings run the companion server
+  (Node.js ≥ 22.13, tested on Node 24):
+
+  ```bash
+  cd server
+  npm install
+  npm start          # → http://localhost:3000
+  ```
+
+  On first start it creates `server/data/auth.db`, runs Better Auth migrations
+  and seeds demo users plus the initial settings. See [`server/README.md`](server/README.md)
+  for environment variables, API and production notes.
 - Views are hash routes: `#/overview` (default), `#/insights`, `#/map`,
-  `#/devices`, `#/alerts`.
+  `#/devices`, `#/alerts`, `#/settings`.
 - Desktop layout is used from 1080 px up. Below 1080 px the app switches to the
   phone layout (sticky brand header, floating bottom tab bar, bottom sheets,
   full-bleed map with glass controls).
@@ -24,6 +40,7 @@ at 1440 × 960 and phone app at 390 × 844, light and dark.
 | --- | --- |
 | ![Desktop overview](screenshots/desktop-overview.png) | ![Phone overview](screenshots/phone-overview.png) |
 | `desktop-overview.png`, `desktop-insights.png`, `desktop-map.png`, `desktop-stations.png`, `desktop-alerts.png`, `desktop-overview-dark.png` | `phone-overview.png`, `phone-insights.png`, `phone-map.png`, `phone-alerts.png`, `phone-more-sheet.png`, `phone-overview-dark.png` |
+| `desktop-login.png`, `desktop-settings-stations.png`, `desktop-settings-networks.png`, `desktop-settings-map.png`, `desktop-settings-esp.png`, `desktop-settings-access.png` | `phone-login.png`, `phone-settings-stations.png`, `phone-settings-networks.png`, `phone-settings-map.png`, `phone-settings-esp.png`, `phone-settings-access.png` |
 
 ## Brand
 
@@ -77,6 +94,52 @@ on phones the brand tile presses in on tap.
 | **Live map** | Real Esri satellite / street basemaps of Kota Malang, four station pins placed from their coordinates, zoom in / out / reset, selected-station card, searchable station sheet. Pins are not hard-coded to pixels: the map is fitted to the frame and pins are positioned by lat/lng. |
 | **Stations** | Stat strip (stations, attention, battery, SD queue) and four device cards with the latest six readings, battery, firmware, coordinates, calibration note, CSV export and “Open station”. |
 | **Alerts** | Filter chips (All / Out of range / Watch), alert cards that jump to that station + parameter trend, and a normal-ranges reference panel. |
+| **Settings** | `#/settings` — tabbed workspace (see below): Stations, Networks, Live map, ESP credentials, and Access (admins only). |
+
+## Settings
+
+Settings is a single view with a gliding tab group; on phones it is reached from
+the **More** sheet. Who sees what depends on the signed-in role.
+
+| Tab | What it controls |
+| --- | --- |
+| **Stations** | Rename and re-coordinate the four DemoSeeder stations (`AIR-01` … `AIR-04`), set battery/pin notes, and toggle which WiFi profiles each station may use. Names and pins update the dashboard immediately. |
+| **Networks** | WiFi profile library for sites with **many networks**: SSID, password, security (WPA2 / WPA3 / open), band, hidden flag, note, priority order, and assigned stations. Add, edit, delete (with confirm), reorder priority, search/filter, and reveal passwords. The explainer describes the intended failover order; the bundled ESP32 firmware still stores a single SSID (`cfg.ssid`), so multi-SSID failover needs a `WiFiMulti` firmware update. Long lists show 12 rows at a time with a **Show all** button. |
+| **Live map** | Default live-map style (satellite / street), default zoom, station-label toggle, and the latitude/longitude of each station inside the Kota Malang bounds (lat −8.0 … −7.906, lng 112.585 … 112.6535). Out-of-bounds values are rejected inline; a reset button restores the DemoSeeder coordinates. |
+| **ESP credentials** | Ingest endpoint (URL, HTTP/MQTT, interval 60–86400 s, MQTT topic pattern) and a per-station ingest key (`atk_…`) that can be revealed, copied or rotated (with confirm). Each card includes a firmware JSON snippet that never contains the key or WiFi password. Rotating a key here is separate from the Laravel device hash. |
+| **Access** | Admin only. Lists users, creates accounts (name, email, password ≥ 10, role), changes roles, bans/unbans and deletes users (with confirm); shows the role → permission matrix. In offline demo mode it shows a card asking to connect the auth server instead. |
+
+Changes are saved to `localStorage` (`at.settings.v1`) instantly and synced to
+the auth server with a debounced `PUT /api/settings` when one is present (the
+sync pill shows *Synced*, *Saving…*, *Read-only* or *Saved in this browser*).
+
+## Sign-in, roles and Better Auth
+
+- **Better Auth** (email + password, HTTP-only session cookie, 7-day sessions,
+  24-hour refresh) is mounted at `/api/auth/*` by `server/server.mjs` on the same
+  origin as the dashboard; the client bundle is `assets/js/vendor/better-auth-client.js`
+  (built from `better-auth/client` + `adminClient`).
+- **Roles** use the Better Auth admin plugin with a custom access-control
+  definition (`server/permissions.mjs`):
+
+  | Role | Email / password (seeded demo) | Can do |
+  | --- | --- | --- |
+  | **Admin** | `admin@airtracking.local` / `Admin#2026!` | Everything, including Settings → Access (create users, change roles, ban, delete) |
+  | **Operator** | `operator@airtracking.local` / `Operator#2026!` | Edit stations, networks, map and ESP credentials; reveal/copy/rotate keys; no user management |
+  | **Viewer** | `viewer@airtracking.local` / `Viewer#2026!` | Read-only; ESP tab hidden and keys / WiFi passwords redacted by the server |
+
+  Seeding only runs while the `user` table is empty; override `SEED_*_EMAIL` /
+  `SEED_*_PASSWORD` or set `SEED_DEMO=false` in `server/.env`. Roles are enforced
+  on the server (`/api/settings`, admin endpoints via `userHasPermission`); the
+  browser only mirrors them to hide or disable controls.
+- **Auth modes** in `assets/js/config.js` (`window.AT_CONFIG.auth`):
+  - `mode: 'auto'` (default) — same-origin server when reachable; otherwise a
+    local **offline demo** admin session (no sign-out, settings stay in the
+    browser).
+  - `mode: 'required'` — for production: no offline fallback. Set
+    `showDemoAccounts: false`, change the seeded passwords and serve over HTTPS.
+- Signing out clears `at.settings.v1` so one user's cached secrets never leak to
+  the next; a viewer's browser cache is replaced by the redacted server copy.
 
 Global behaviour: light / dark theme, CSV export of the 30-day hourly history
 per station, desktop search over stations and parameters (`/` focuses it),
@@ -139,18 +202,37 @@ spec, motion tokens and design check are in [`DESIGN.md`](DESIGN.md).
 ## Files
 
 ```
-index.html                 shell, boot overlay, inline SVG sprite, overlays
-screenshots/               final desktop web + phone app renders (light / dark)
-assets/css/app.css         all styles (tokens, desktop, phone, sheets, motion)
+index.html                 shell, boot overlay, inline SVG sprite, login + overlays
+screenshots/               final desktop web + phone app renders (light / dark / settings)
+assets/css/app.css         all styles (tokens, desktop, phone, sheets, login, settings, motion)
 assets/js/data.js          deterministic demo data layer + formatting helpers
 assets/js/ui.js            reusable HTML/SVG builders (gauge, charts, pills, …)
+assets/js/config.js        auth mode config (auto / required, demo accounts)
+assets/js/auth.js          Better Auth client wrapper, session gate, role helpers
+assets/js/settings.js      settings store: localStorage + debounced /api/settings sync, redaction
+assets/js/settings-view.js Settings workspace (Stations, Networks, Map, ESP, Access)
 assets/js/views.js         per-view templates
 assets/js/app.js           state, routing, map fitting, sheets, search, export
+assets/js/vendor/better-auth-client.js  prebuilt Better Auth client bundle (IIFE)
 assets/fonts/*.woff2       Sora + DM Sans, self-hosted
 assets/img/malang-*.jpg    Esri satellite + street crops for the map
 brand/                     final SVG lockups, marks and the brand sheet PNG
+server/                    optional Node.js companion: Better Auth, roles, settings API, tests
 DESIGN.md                  palette, layout, tab micro-interaction spec and design check
 ```
+
+## Security notes
+
+- Ingest keys and WiFi passwords are returned by `GET /api/settings` only to
+  admin and operator sessions; viewers receive an empty string.
+- The browser is a static SPA, so client-side hiding (tabs, disabled inputs) is
+  cosmetic — the server is the enforcement point. The bundled tests in
+  `server/test.mjs` (`npm test`) cover anonymous, viewer, operator and admin
+  access, including tampered requests.
+- The auth server serves the static folder itself and blocks `/server`,
+  dotfiles and path traversal.
+- The demo accounts and `Admin#2026!`-style passwords are for local evaluation
+  only; do not expose them on the public internet.
 
 ## Data and Airtracking mapping
 
@@ -208,11 +290,16 @@ tiles.
 
 ## Notes and limitations
 
-- No backend: alerts, history, compliance and predictions are simulated from
-  the same parameters and rules as the Laravel demo. To go live, replace the
-  data layer in `assets/js/data.js` with calls to the Airtracking API.
+- No Laravel backend connection: alerts, history, compliance and predictions are
+  simulated from the same parameters and rules as the Laravel demo. To go live,
+  replace the data layer in `assets/js/data.js` with calls to the Airtracking
+  API. The companion auth server covers dashboard login, roles and shared
+  settings only; it does not replace Laravel's `/admin` pages or store
+  measurements.
 - Preferences are stored in `localStorage` under `at.theme`, `at.station`,
-  `at.days` and `at.mapStyle`.
+  `at.days`, `at.mapStyle` and `at.settings.v1`.
+- Station ingest keys live in the companion server's settings document and are
+  unrelated to the hashed device credentials in Laravel's `devices` table.
 - The satellite/street imagery is a point-in-time export (not a live tile
   layer), so labels on the street basemap are small on wide desktop frames;
   the satellite style is the default.

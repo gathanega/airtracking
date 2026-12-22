@@ -247,7 +247,40 @@ Required attribution, always visible on the map:
 
 ---
 
-## 6. Design check
+## 6. Login gate and Settings workspace
+
+**Login gate.** Anonymous visitors see a centered card on the ice-blue ground:
+brand lockup, a short product line, email + password fields (with an eye toggle),
+an inline error slot, and three demo-account rows that fill the form on click.
+Below 1080 px the card becomes a full-width sheet-like panel. While a session
+is being restored the login stays hidden behind the boot curtain; once signed
+in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
+
+**Settings view (`#/settings`).**
+
+- **Tabs** (`.set-tabs`): Stations, Networks, Live map, ESP credentials, Access
+  (admin only) — same press / pop / sheen / gliding-thumb grammar as other tab
+  groups. Tabs a role cannot use are not rendered at all, not merely disabled.
+- **Cards:** white cards on the ice-white ground, each with a kicker + icon,
+  a Sora title, a one-line description, then a form or list.
+- **Forms:** two- to four-column grid on desktop; labels above inputs; inline
+  `.set-error` message under the grid plus `.is-invalid` on the offending
+  input; disabled inputs for read-only roles.
+- **Lists:** station cards, network rows (with priority controls and a confirm
+  bar for delete), coordinate editor, ESP token cards (masked value by default,
+  reveal / copy / rotate), and the Access user table + role matrix.
+- **Map coordinates:** a four-column grid row per station on desktop
+  (Station · Latitude · Longitude · Status) that collapses to a two-column
+  block on phones; status chips flip between teal “Inside bounds” and coral
+  “Outside bounds” as values change.
+- **Sync pill** (`#setSync`): *Synced* / *Saving…* / *Read-only* / *Saved in
+  this browser* / *Offline* — the only place network state is surfaced.
+- **Roles visually:** viewer sees a read-only callout, no save buttons, no ESP
+  or Access tab, masked passwords; operator sees four tabs; admin sees five.
+
+---
+
+## 7. Design check
 
 Run through this list before shipping a UI change.
 
@@ -288,6 +321,11 @@ Run through this list before shipping a UI change.
 - [ ] Demo data is labelled as simulated; predictions are labelled rule-based.
 - [ ] Map attribution is present and readable on both shells.
 - [ ] CSV export and the 30-day history count still work after template edits.
+- [ ] Login and Settings follow the role rules: hidden tabs are not rendered,
+      disabled inputs are `disabled`, and no key/password appears in the viewer DOM.
+- [ ] Settings forms show inline errors, keep focus states visible, and sync
+      status is readable from the pill; phone layouts have no horizontal page
+      overflow at 390 px.
 
 **Verification recipe (used for this build)**
 
@@ -300,19 +338,25 @@ for zero errors on all five routes.
 
 ---
 
-## 7. File map
+## 8. File map
 
 ```
-index.html               shell, boot overlay, SVG sprite, nav + mobile tab pill, overlays
-screenshots/             final desktop web (1440×960) and phone app (390×844) renders
-assets/css/app.css       tokens, desktop shell, components, phone shell, motion, reduced motion
+index.html               shell, boot overlay, SVG sprite, login form, nav + mobile tab pill, overlays
+screenshots/             final desktop web (1440×960) and phone app (390×844) renders incl. login + settings
+assets/css/app.css       tokens, desktop shell, components, phone shell, motion, login, settings, reduced motion
 assets/js/data.js        deterministic demo data + limits/status rules
 assets/js/ui.js          HTML/SVG builders (gauge, sparkline, trend, bars, chips)
+assets/js/config.js      auth mode + demo account config
+assets/js/auth.js        Better Auth client wrapper, session gate, role helpers
+assets/js/settings.js    settings store + /api/settings sync + redaction
+assets/js/settings-view.js  Settings workspace templates + actions (Stations, Networks, Map, ESP, Access)
 assets/js/views.js       per-view templates
 assets/js/app.js         state, routing, render, updateChrome, syncThumbs, sheets, export
+assets/js/vendor/        prebuilt Better Auth client bundle
 assets/fonts/            Sora + DM Sans variable WOFF2 (OFL)
 assets/img/              Esri imagery crops, favicon.svg
 brand/                   final SVG lockups, marks, icon and brand sheet PNG
+server/                  Node.js companion: Better Auth, roles, settings API, seed, tests
 DESIGN.md                this document
-README.md                how to open, views, data mapping, credits
+README.md                how to open, views, settings, auth, data mapping, credits
 ```

@@ -23,7 +23,7 @@
           '<button type="button" class="mh-avatar" data-action="more" aria-label="Open menu"><svg class="brand-mark" aria-hidden="true"><use href="#i-logo"></use></svg></button>' +
         '</div>';
     }
-    var title = { insights: 'Insights', alerts: 'Alerts', devices: 'Stations' }[state.view] || 'Airtracking';
+    var title = { insights: 'Insights', alerts: 'Alerts', devices: 'Stations', settings: 'Settings' }[state.view] || 'Airtracking';
     return '<button type="button" class="mh-circle" data-go="overview" aria-label="Back to overview">' + ic('arrow-left') + '</button>' +
       '<div class="mh-title">' + esc(title) + '</div>' +
       '<button type="button" class="mh-circle" data-action="more" aria-label="More options">' + ic('dots') + '</button>';
@@ -242,7 +242,7 @@
             '<button type="button" class="btn btn-primary btn-sm" data-open-station="' + d.id + '">Open station ' + ic('arrow-right') + '</button></div></div>' +
         '</article>';
       }).join('') + '</div>' +
-      '<p class="note center">Coordinates are the DemoSeeder’s approximate points around Kota Malang — change them from the admin <code>/admin/lokasi</code> page in the full Laravel app.</p>' +
+      '<p class="note center">Coordinates are the DemoSeeder’s approximate points around Kota Malang — edit them under <a class="link" href="#/settings" data-go="settings" data-set-tab="map">Settings → Live map</a>.</p>' +
     '</section>';
   };
 
@@ -306,7 +306,7 @@
         '<span class="pin-dot sev-' + d.worst + '"><i></i></span></span></button>';
     }).join('');
     return '<section class="view view-map">' +
-      '<div class="map-wrap style-' + state.mapStyle + '" id="mapWrap" role="application" aria-label="Map of Kota Malang with four monitoring stations">' +
+      '<div class="map-wrap style-' + state.mapStyle + (state.mapLabels === false ? ' no-labels' : '') + '" id="mapWrap" role="application" aria-label="Map of Kota Malang with four monitoring stations">' +
         '<div class="map-layer map-bg" id="mapBg">' +
           '<img class="map-img img-wide-sat" src="assets/img/malang-wide-sat.jpg" alt="" draggable="false">' +
           '<img class="map-img img-wide-street" src="assets/img/malang-wide-street.jpg" alt="" draggable="false">' +
@@ -316,7 +316,7 @@
         '<div class="map-tint"></div>' +
         '<div class="map-layer map-pins" id="mapPins">' + pins + '</div>' +
         '<div class="map-dtop">' +
-          '<div class="map-title"><div class="eyebrow">Live map · Kota Malang</div><h1>Station map</h1><p>Four stations pinned at their DemoSeeder coordinates</p></div>' +
+          '<div class="map-title"><div class="eyebrow">Live map · Kota Malang</div><h1>Station map</h1><p>Four stations pinned at their live coordinates · labels ' + (state.mapLabels === false ? 'hidden' : 'shown') + '</p></div>' +
           '<div class="map-dactions"><div class="map-style" role="group" aria-label="Map style">' +
             '<button type="button" data-mapstyle="satellite" aria-pressed="' + (state.mapStyle !== 'street') + '" class="' + (state.mapStyle !== 'street' ? 'is-on' : '') + '">Satellite</button>' +
             '<button type="button" data-mapstyle="street" aria-pressed="' + (state.mapStyle === 'street') + '" class="' + (state.mapStyle === 'street' ? 'is-on' : '') + '">Map</button></div>' +

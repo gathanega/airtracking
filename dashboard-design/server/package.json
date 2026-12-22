@@ -1,0 +1,24 @@
+{
+  "name": "airtracking-auth-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Better Auth server + static host for the Airtracking dashboard (login, roles, shared settings).",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "migrate": "node --env-file-if-exists=.env migrate.mjs",
+    "seed": "node --env-file-if-exists=.env seed.mjs",
+    "build:client": "node build-client.mjs",
+    "test": "node --env-file-if-exists=.env test.mjs"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.31"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.50.0"
+  }
+}

@@ -4,10 +4,11 @@
 (function () {
   'use strict';
   var D = window.AT_DATA, U = window.AT_UI, V = window.AT_VIEWS, K = D.K, LIM = D.LIM, ST = D.ST;
+  var A = window.AT_AUTH, S = window.AT_SETTINGS, SU = window.AT_SETTINGS_UI;
   var root = document.getElementById('view'), mHead = document.getElementById('mHead'), mTabs = document.getElementById('mTabs');
   var sheetEl = document.getElementById('sheet'), scrimEl = document.getElementById('scrim'), tipEl = document.getElementById('tip'), toastEl = document.getElementById('toast');
   var searchIn = document.getElementById('searchInput'), searchPop = document.getElementById('searchPop'), searchBox = document.getElementById('searchBox');
-  var TITLES = { overview: 'Overview', insights: 'Quality insights', map: 'Live map', devices: 'Stations', alerts: 'Alerts' };
+  var TITLES = { overview: 'Overview', insights: 'Quality insights', map: 'Live map', devices: 'Stations', alerts: 'Alerts', settings: 'Settings' };
   var PIN_CLASSES = ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'];
   var sheetOpen = false, resizeT = null, predT = null;
 
@@ -15,13 +16,17 @@
   function savePref(k, v) { try { localStorage.setItem('at.' + k, JSON.stringify(v)); } catch (e) { } }
   function isMobile() { return window.matchMedia('(max-width: 1079px)').matches; }
 
+  function settingsMap() { return S ? S.get().map : { layer: 'satellite', zoom: 1, labels: true }; }
+  function defaultZoom() { var z = Number(settingsMap().zoom); return isFinite(z) ? Math.max(1, Math.min(1.6, z)) : 1; }
+  function defaultLayer() { return settingsMap().layer === 'street' ? 'street' : 'satellite'; }
+
   var state = {
     view: 'overview',
     station: loadPref('station', 'AIR-01'),
     param: 'do', days: loadPref('days', 14), heroParam: 'do',
     alertFilter: 'all',
-    mapStyle: loadPref('mapStyle', 'satellite') === 'street' ? 'street' : 'satellite',
-    mapZoom: 1, mapOpen: false, mapSel: null,
+    mapStyle: defaultLayer(),
+    mapZoom: defaultZoom(), mapLabels: settingsMap().labels !== false, mapOpen: false, mapSel: null,
     theme: loadPref('theme', 'light') === 'dark' ? 'dark' : 'light',
     updatedAt: Date.now()
   };
@@ -33,26 +38,32 @@
   function go(view) {
     if (!TITLES[view]) view = 'overview';
     if (state.view === view && parseHash() === view) { window.scrollTo(0, 0); return; }
-    state.view = view; closeSheet(true); state.mapZoom = 1; state.mapOpen = false;
+    state.view = view; closeSheet(true); state.mapZoom = defaultZoom(); state.mapOpen = false;
     if (location.hash !== '#/' + view) { try { history.pushState(null, '', '#/' + view); } catch (e) { location.hash = '#/' + view; } }
     render(); window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', function () {
     var v = parseHash();
     if (v === state.view) return;
-    state.view = v; closeSheet(true); state.mapZoom = 1; state.mapOpen = false; render(); window.scrollTo(0, 0);
+    state.view = v; closeSheet(true); state.mapZoom = defaultZoom(); state.mapOpen = false; render(); window.scrollTo(0, 0);
   });
-  window.addEventListener('popstate', function () { var v = parseHash(); if (v !== state.view) { state.view = v; closeSheet(true); state.mapZoom = 1; render(); } });
+  window.addEventListener('popstate', function () { var v = parseHash(); if (v !== state.view) { state.view = v; closeSheet(true); state.mapZoom = defaultZoom(); render(); } });
 
   /* ================= render ================= */
   function render() {
-    var html = state.view === 'overview' ? V.overview(state) : state.view === 'insights' ? V.insights(state) :
-      state.view === 'devices' ? V.devices(state) : state.view === 'alerts' ? V.alerts(state) : V.map(state);
-    root.innerHTML = html;
+    if (!TITLES[state.view]) state.view = 'overview';
+    if (state.view === 'settings') { root.innerHTML = V.settings(state); }
+    else {
+      var html = state.view === 'overview' ? V.overview(state) : state.view === 'insights' ? V.insights(state) :
+        state.view === 'devices' ? V.devices(state) : state.view === 'alerts' ? V.alerts(state) : V.map(state);
+      root.innerHTML = html;
+    }
     document.body.dataset.view = state.view;
+    document.title = (TITLES[state.view] || 'Overview') + ' · Airtracking Water Quality Control';
     updateChrome();
     if (state.view === 'overview') bindTrend();
     if (state.view === 'map') fitMap();
+    if (state.view === 'settings' && SU) SU.afterRender();
     syncThumbs();
     updateUpdatedAgo();
   }
@@ -73,7 +84,7 @@
       var on = b.dataset.go === state.view; b.classList.toggle('is-active', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    var moreBtn = document.getElementById('moreBtn'); if (moreBtn) moreBtn.classList.toggle('is-active', state.view === 'devices');
+    var moreBtn = document.getElementById('moreBtn'); if (moreBtn) moreBtn.classList.toggle('is-active', state.view === 'devices' || state.view === 'settings');
     var ti = document.querySelector('#themeToggle use'); if (ti) ti.setAttribute('href', '#i-' + (state.theme === 'dark' ? 'sun' : 'moon'));
   }
   function updateUpdatedAgo() { var el = document.getElementById('updatedAgo'); if (el) el.textContent = D.fmtAgo(state.updatedAt); }
@@ -143,7 +154,9 @@
       ['.ptabs', 'ptabs', '.ptab.is-on'],
       ['.station-chips', 'stations', '.chip.is-active'],
       ['.fchips', 'fchips', '.fchip.is-on'],
-      ['.map-style', 'mapstyle', 'button.is-on']
+      ['.map-style', 'mapstyle', 'button.is-on'],
+      ['.set-tabs', 'settabs', '.set-tab.is-on'],
+      ['.set-layer', 'setlayer', '.seg-btn.is-on']
     ].forEach(function (g) { var h = root.querySelector(g[0]); if (h) mountThumb(h, g[1], g[2]); });
     mountThumb(sheetEl.querySelector('.sheet-seg'), 'appearance', 'button.is-on');
   }
@@ -269,7 +282,7 @@
     });
   }
   function zoomBy(dir) {
-    var z = dir === 'in' ? state.mapZoom + 0.15 : dir === 'out' ? state.mapZoom - 0.15 : 1;
+    var z = dir === 'in' ? state.mapZoom + 0.15 : dir === 'out' ? state.mapZoom - 0.15 : defaultZoom();
     state.mapZoom = Math.round(Math.max(1, Math.min(1.6, z)) * 100) / 100; applyMapZoom();
   }
   function setMapStyle(v) {
@@ -285,7 +298,7 @@
   function pinClick(id) { state.mapSel = id; state.mapOpen = true; render(); }
   function pickMapStation(id) {
     if (!D.deviceById(id)) return;
-    state.mapSel = id; state.station = id; state.mapOpen = true; state.mapZoom = 1; savePref('station', id);
+    state.mapSel = id; state.station = id; state.mapOpen = true; state.mapZoom = defaultZoom(); savePref('station', id);
     closeSheet(); if (state.view !== 'map') go('map'); else render();
   }
   function closeMapInfo() { state.mapOpen = false; render(); }
@@ -302,11 +315,31 @@
     sheetEl.className = 'sheet'; scrimEl.classList.remove('is-on'); document.body.classList.remove('sheet-open'); sheetOpen = false;
     if (instant) sheetEl.innerHTML = ''; else setTimeout(function () { if (!sheetOpen) sheetEl.innerHTML = ''; }, 300);
   }
+  function roleLabel() { return (A && A.ROLE_INFO && A.ROLE_INFO[A.role] && A.ROLE_INFO[A.role].label) || 'Viewer'; }
+  function accountStrip() {
+    if (!A || !A.user) return '';
+    return '<div class="sheet-account"><span class="u-avatar" aria-hidden="true">' + U.esc(A.initials(A.user.name)) + '</span>' +
+      '<span class="u-info"><b>' + U.esc(A.user.name) + '</b><small>' + U.esc(A.user.email || '') + ' · ' + U.esc(roleLabel()) + (A.mode === 'demo' ? ' · offline demo' : '') + '</small></span>' +
+      (A.mode === 'server' ? '<button type="button" class="btn btn-ghost btn-sm" data-signout>' + U.ic('logout') + 'Sign out</button>' : '') + '</div>';
+  }
+  function openAccountSheet() {
+    if (!A || !A.user) return;
+    var isServer = A.mode === 'server';
+    openSheet('<h3 class="sheet-title">Account</h3>' + accountStrip() +
+      '<div class="sheet-list">' +
+        '<button type="button" class="sheet-row" data-sheet-go="settings"><span class="sr-ic">' + U.ic('settings') + '</span><span class="sr-t">Workspace settings</span><span class="sr-sub">Stations · networks · ESP</span>' + U.ic('chevron-right') + '</button>' +
+        (isServer ? '<button type="button" class="sheet-row" data-sheet-go="settings" data-sheet-tab="access"><span class="sr-ic">' + U.ic('shield') + '</span><span class="sr-t">Users &amp; roles</span><span class="sr-sub">Better Auth admin</span>' + U.ic('chevron-right') + '</button>' : '') +
+      '</div>' +
+      '<p class="sheet-note">' + (isServer
+        ? 'Signed in with Better Auth · session lasts 7 days and refreshes daily while you use the dashboard.'
+        : 'Offline demo session. Start the auth server (<code>npm start</code> in <code>server/</code>) and open the dashboard from it to sign in with Better Auth.') + '</p>', 'sheet-account-sheet');
+  }
   function openMoreSheet() {
-    openSheet('<h3 class="sheet-title">More</h3>' +
+    openSheet('<h3 class="sheet-title">More</h3>' + accountStrip() +
       '<div class="sheet-list">' +
         '<button type="button" class="sheet-row" data-sheet-go="devices"><span class="sr-ic">' + U.ic('radio') + '</span><span class="sr-t">All stations</span><span class="sr-sub">' + D.devices.length + ' active</span>' + U.ic('chevron-right') + '</button>' +
         '<button type="button" class="sheet-row" data-sheet-go="insights"><span class="sr-ic">' + U.ic('chart') + '</span><span class="sr-t">Quality insights</span><span class="sr-sub">30-day view</span>' + U.ic('chevron-right') + '</button>' +
+        '<button type="button" class="sheet-row" data-sheet-go="settings"><span class="sr-ic">' + U.ic('settings') + '</span><span class="sr-t">Settings</span><span class="sr-sub">Networks · map · ESP</span>' + U.ic('chevron-right') + '</button>' +
         '<button type="button" class="sheet-row" data-sheet-act="export"><span class="sr-ic">' + U.ic('download') + '</span><span class="sr-t">Export CSV</span><span class="sr-sub">' + U.esc(D.deviceById(state.station).name) + '</span>' + U.ic('chevron-right') + '</button>' +
         '<div class="sheet-row is-static"><span class="sr-ic">' + U.ic('sun') + '</span><span class="sr-t">Appearance</span><span class="sheet-seg" role="group" aria-label="Appearance"><button type="button" data-theme-set="light" aria-pressed="' + (state.theme === 'light') + '" class="' + (state.theme === 'light' ? 'is-on' : '') + '">Light</button><button type="button" data-theme-set="dark" aria-pressed="' + (state.theme === 'dark') + '" class="' + (state.theme === 'dark' ? 'is-on' : '') + '">Dark</button></span></div>' +
         '<a class="sheet-row" href="https://github.com/gathanega/airtracking" target="_blank" rel="noopener"><span class="sr-ic">' + U.ic('sparkle') + '</span><span class="sr-t">About Airtracking</span><span class="sr-sub">v0.3.1 demo</span>' + U.ic('external') + '</a>' +
@@ -370,11 +403,17 @@
     if (!searchBox.contains(e.target)) searchPop.hidden = true;
     var el;
     if (e.target === scrimEl) { closeSheet(); return; }
+    if (SU && SU.click(e)) return;
+    if ((el = e.target.closest('[data-signout]'))) { e.preventDefault(); closeSheet(true); A.signOut(); return; }
     if ((el = e.target.closest('[data-sheet-close]'))) { e.preventDefault(); closeSheet(); return; }
     if ((el = e.target.closest('[data-pick-station]'))) { e.preventDefault(); pickMapStation(el.dataset.pickStation); return; }
     if ((el = e.target.closest('[data-theme-set]'))) { e.preventDefault(); setTheme(el.dataset.themeSet); return; }
     if ((el = e.target.closest('[data-sheet-act="export"]'))) { e.preventDefault(); closeSheet(); exportCsv(state.station); return; }
-    if ((el = e.target.closest('[data-sheet-go]'))) { e.preventDefault(); closeSheet(true); go(el.dataset.sheetGo); return; }
+    if ((el = e.target.closest('[data-sheet-go]'))) {
+      e.preventDefault();
+      if (el.dataset.sheetTab && SU) SU.state.tab = el.dataset.sheetTab;
+      closeSheet(true); go(el.dataset.sheetGo); return;
+    }
     if ((el = e.target.closest('[data-go]'))) { e.preventDefault(); if (el.dataset.go === state.view) bump(el); go(el.dataset.go); return; }
     if ((el = e.target.closest('[data-open-station]'))) { e.preventDefault(); setStation(el.dataset.openStation); go('overview'); return; }
     if ((el = e.target.closest('[data-station]'))) { e.preventDefault(); setStation(el.dataset.station); if (el.dataset.nav) go('overview'); return; }
@@ -391,6 +430,7 @@
     if ((el = e.target.closest('[data-action]'))) {
       var a = el.dataset.action; e.preventDefault();
       if (a === 'more') openMoreSheet();
+      else if (a === 'account') openAccountSheet();
       else if (a === 'info') openInfoSheet(el.dataset.info);
       else if (a === 'export') exportCsv(state.station);
       else if (a === 'searchStations') openStationSheet(true);
@@ -488,14 +528,50 @@
     };
   }
 
+  /* ================= settings sync ================= */
+  function onSettingsChange(reason) {
+    var m = S.get().map;
+    state.mapLabels = m.labels !== false;
+    if (reason === 'server' || reason === 'local') {
+      state.mapStyle = m.layer === 'street' ? 'street' : 'satellite'; savePref('mapStyle', state.mapStyle);
+    }
+    if (reason === 'server') {
+      state.mapZoom = defaultZoom();
+      if (state.view === 'map' || state.view === 'settings') render();
+    } else if (reason === 'local') {
+      if (state.view === 'map') render();
+    }
+  }
+
   /* ================= boot ================= */
-  function init() {
-    document.documentElement.setAttribute('data-theme', state.theme);
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
     state.view = parseHash();
+    state.theme = loadPref('theme', 'light') === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    state.mapStyle = defaultLayer(); savePref('mapStyle', state.mapStyle);
+    state.mapZoom = defaultZoom(); state.mapLabels = settingsMap().labels !== false;
     render();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncThumbs, syncThumbs);
     setInterval(updateUpdatedAgo, 20000);
+    S.hydrate();
+  }
+  window.AT_APP = { start: start, refresh: render, toast: toast, syncThumbs: syncThumbs, view: function () { return state.view; } };
+
+  function init() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    state.view = parseHash();
+    document.addEventListener('submit', function (e) { if (SU) SU.submit(e); });
+    document.addEventListener('change', function (e) { if (SU) SU.change(e); });
+    document.addEventListener('input', function (e) { if (SU) SU.input(e); });
+    if (S) {
+      S.onChange(onSettingsChange);
+      S.onChange(function (reason) { if (reason === 'sync' && SU) SU.updateSync(); });
+    }
     initBoot();
+    A.ready.then(function (sess) { if (sess) start(); });
   }
   init();
 })();

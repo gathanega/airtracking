@@ -1,6 +1,6 @@
 # 💧 AirTracking
 
-Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** mengukur **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**, lalu mengirim datanya lewat HTTP ke server. Backend dan API dibuat dengan **Laravel**; antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step), sementara panel admin tetap berjalan di Laravel.
+Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** mengukur **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**, lalu mengirim datanya lewat HTTP ke server. Backend dan API dibuat dengan **Laravel**; antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step) dengan **login, peran, dan Settings** memakai **Better Auth** lewat server pendamping Node.js di `dashboard-design/server/`, sementara panel admin tetap berjalan di Laravel.
 
 ![PHP](https://img.shields.io/badge/PHP-8.4%2B-777BB4?logo=php&logoColor=white)
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
@@ -28,7 +28,9 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 ## Fitur
 
 - **Dashboard grafis**: ringkasan alat, kartu parameter + sparkline, grafik tren 7/14/30 hari, dan riwayat pengukuran. Diperbarui otomatis tiap 15 detik.
-- **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data DemoSeeder yang disimulasikan di browser.
+- **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute utama + Settings, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data DemoSeeder yang disimulasikan di browser.
+- **Login & peran (Better Auth)**: halaman masuk email + kata sandi, sesi 7 hari, dan tiga peran (**admin**, **operator**, **viewer**) yang ditegakkan di server; bisa dijalankan offline sebagai mode demo lokal.
+- **Settings**: perpustakaan profil WiFi untuk banyak network (prioritas, pencarian, show all), titik koordinat untuk peta live, kredensial ESP per stasiun (snippet firmware tanpa kunci), setup stasiun, dan manajemen pengguna (admin).
 - **Peta lokasi alat** (Leaflet + OpenStreetMap) dengan titik berwarna sesuai status.
 - **Panel admin** untuk registrasi alat (CRUD): ID alat, nama, kode lokasi, credential, dan koordinat.
 - **Validasi di server**: ID alat dan credential diperiksa sebelum data disimpan.
@@ -41,7 +43,7 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 
 ## Tampilan
 
-Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan lima rute (`#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`), tema terang/gelap, serta data DemoSeeder yang disimulasikan di browser. Buka [`dashboard-design/index.html`](dashboard-design/index.html) langsung, atau baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
+Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan rute `#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`, dan `#/settings`, tema terang/gelap, serta data DemoSeeder yang disimulasikan di browser. Untuk login dan sinkronisasi Settings, jalankan server pendamping Better Auth (lihat bagian berikut). Baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
 
 | Unsur | Nilai |
 | --- | --- |
@@ -69,6 +71,58 @@ Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: l
 | **Live map** | `#/map` | Citra Esri Kota Malang (satelit / jalan), empat pin stasiun dari koordinat, zoom, kartu stasiun terpilih, sheet pencarian stasiun |
 | **Stations** | `#/devices` | Strip statistik (stasiun, perhatian, baterai, antrean SD) dan kartu perangkat: enam bacaan terbaru, baterai, firmware, koordinat, catatan kalibrasi, unduh CSV, "Open station" |
 | **Alerts** | `#/alerts` | Filter Semua / Di luar rentang / Waspada, kartu peringatan yang melompat ke tren parameter stasiun terkait, panel rentang normal |
+| **Settings** | `#/settings` | Tab Stations, Networks, Live map, ESP credentials, dan Access (khusus admin); di HP dibuka dari sheet **More** |
+
+### Login, peran, dan Settings (Better Auth)
+
+Dashboard mendukung **login** dan **peran** memakai [Better Auth](https://www.better-auth.com) lewat server pendamping Node.js di [`dashboard-design/server/`](dashboard-design/server/). Server ini menyajikan folder statis `dashboard-design/` sekaligus endpoint `/api/auth/*`, `/api/settings`, dan `/api/health` dari origin yang sama, dengan database SQLite bawaan Node (`node:sqlite`).
+
+**Menjalankan (Node.js ≥ 22.13, diuji di Node 24):**
+
+```bash
+cd dashboard-design/server
+npm install
+cp .env.example .env    # opsional; nilai bawaan cukup untuk demo lokal
+npm start               # → http://localhost:3000
+```
+
+Saat pertama dijalankan, server membuat `data/auth.db`, menjalankan migrasi Better Auth, mengisi tiga akun demo dan dokumen settings awal. Jika `dashboard-design/index.html` dibuka langsung dari `file://` atau server tidak terjangkau, aplikasi masuk ke **mode demo lokal** sebagai admin tanpa login dan menyimpan Settings di `localStorage`.
+
+| Peran | Email (demo) | Kata sandi (demo) | Boleh melakukan |
+| --- | --- | --- | --- |
+| **Admin** | `admin@airtracking.local` | `Admin#2026!` | Semua, termasuk Settings → Access: tambah pengguna, ubah peran, ban/unban, hapus |
+| **Operator** | `operator@airtracking.local` | `Operator#2026!` | Ubah stasiun, network, peta, kredensial ESP; reveal/salin/rotasi kunci; tanpa manajemen pengguna |
+| **Viewer** | `viewer@airtracking.local` | `Viewer#2026!` | Hanya baca; tab ESP dan Access tidak ada, kunci & kata sandi WiFi dikosongkan server |
+
+Isi **Settings**:
+
+- **Stations** — ubah nama, koordinat, catatan pin/baterai, dan penugasan network untuk empat stasiun DemoSeeder (`AIR-01` … `AIR-04`).
+- **Networks** — perpustakaan profil WiFi untuk lokasi dengan banyak network: SSID, kata sandi, keamanan (WPA2/WPA3/open), band, hidden, catatan, prioritas, dan stasiun terpakai. Bisa tambah, ubah, hapus dengan konfirmasi, geser prioritas, cari/filter, dan tampilkan semua (12 baris per halaman). Penjelas di dalam tab menerangkan urutan failover; firmware ESP32 bawaan baru menyimpan satu SSID (`cfg.ssid`), jadi multi-SSID memerlukan pembaruan firmware ke `WiFiMulti`.
+- **Live map** — gaya peta default (satelit/jalan), zoom awal, label stasiun, dan latitude/longitude tiap stasiun di dalam batas Kota Malang (lat −8.0 … −7.906, lng 112.585 … 112.6535); nilai di luar batas ditolak inline, ada tombol reset ke koordinat DemoSeeder.
+- **ESP credentials** — endpoint ingest (URL, HTTP/MQTT, interval 60–86400 detik, pola topik MQTT) dan kunci ingest per stasiun (`atk_…`) yang bisa di-reveal, disalin, atau dirotasi dengan konfirmasi. Snippet JSON firmware di tiap kartu tidak pernah memuat kunci maupun kata sandi WiFi. Kunci di sini terpisah dari hash credential perangkat di tabel `devices` Laravel.
+- **Access** (admin) — daftar pengguna, buat akun (nama, email, kata sandi ≥ 10, peran), ubah peran, ban/unban, hapus dengan konfirmasi, plus matriks izin per peran.
+
+Perubahan Settings langsung disimpan ke `localStorage` (`at.settings.v1`) dan disinkronkan ke server dengan `PUT /api/settings` (debounce); pil status menunjukkan *Synced*, *Saving…*, *Read-only*, atau *Saved in this browser*. Saat keluar, cache `at.settings.v1` dihapus; sesi viewer selalu memakai salinan server yang sudah diredaksi. Peran ditegakkan di server (`userHasPermission` pada `/api/settings` dan endpoint admin) — menyembunyikan tab di browser hanya kosmetik.
+
+**Untuk produksi:** ubah `auth.mode` menjadi `'required'` dan `showDemoAccounts: false` di `dashboard-design/assets/js/config.js` agar tidak pernah jatuh ke mode demo, ganti/hapus akun demo (`SEED_DEMO=false` untuk database kosong), set `BETTER_AUTH_SECRET` acak yang panjang, sajikan lewat HTTPS (set `BETTER_AUTH_URL` ke URL publik), dan biarkan `ALLOW_SIGNUP=0`. Kata sandi demo di atas hanya untuk evaluasi lokal. Detail environment, API, dan catatan produksi ada di [`dashboard-design/server/README.md`](dashboard-design/server/README.md); uji API (`npm test` di folder server) mencakup akses anonim, viewer, operator, dan admin.
+
+![Login desktop](dashboard-design/screenshots/desktop-login.png)
+
+| Desktop — Settings · Stations | Desktop — Settings · Networks |
+| --- | --- |
+| ![Settings Stations](dashboard-design/screenshots/desktop-settings-stations.png) | ![Settings Networks](dashboard-design/screenshots/desktop-settings-networks.png) |
+
+| Desktop — Settings · Live map | Desktop — Settings · ESP credentials | Desktop — Settings · Access |
+| --- | --- | --- |
+| ![Settings Map](dashboard-design/screenshots/desktop-settings-map.png) | ![Settings ESP](dashboard-design/screenshots/desktop-settings-esp.png) | ![Settings Access](dashboard-design/screenshots/desktop-settings-access.png) |
+
+| Phone — Login | Phone — Settings · Stations | Phone — Settings · Networks |
+| --- | --- | --- |
+| ![Phone Login](dashboard-design/screenshots/phone-login.png) | ![Phone Settings Stations](dashboard-design/screenshots/phone-settings-stations.png) | ![Phone Settings Networks](dashboard-design/screenshots/phone-settings-networks.png) |
+
+| Phone — Settings · Live map | Phone — Settings · ESP credentials | Phone — Settings · Access |
+| --- | --- | --- |
+| ![Phone Settings Map](dashboard-design/screenshots/phone-settings-map.png) | ![Phone Settings ESP](dashboard-design/screenshots/phone-settings-esp.png) | ![Phone Settings Access](dashboard-design/screenshots/phone-settings-access.png) |
 
 ![Quality insights](dashboard-design/screenshots/desktop-insights.png)
 
@@ -145,7 +199,7 @@ ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
 app/         controller, model, middleware, service (MeasurementIngestor, Quality)
 database/    migrasi dan seeder (rentang normal awal, data demo)
 docs/        skema database, panduan tampilan
-dashboard-design/  desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/
+dashboard-design/  desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/, server/ (Better Auth + Settings API), DESIGN.md
 public/      aset CSS dan JS dashboard
 resources/   tampilan (Blade), CSS, JS
 routes/      web.php, api.php

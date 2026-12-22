@@ -58,6 +58,15 @@ Status selalu disertai simbol dan teks, bukan warna saja.
 | --- | --- | --- |
 | ![Phone Alerts](../dashboard-design/screenshots/phone-alerts.png) | ![Phone More](../dashboard-design/screenshots/phone-more-sheet.png) | ![Phone Dark](../dashboard-design/screenshots/phone-overview-dark.png) |
 
+## Login, peran, dan Settings
+
+- **Gerbang login:** pengunjung anonim melihat kartu login di tengah latar biru es (logo, email, kata sandi dengan tombol mata, pesan galat inline, dan tiga baris akun demo yang mengisi formulir saat diklik). Di HP kartu memenuhi lebar layar. Setelah masuk, `#login` disembunyikan dan shell dashboard ditampilkan.
+- **Peran:** **admin** (5 tab Settings termasuk Access), **operator** (4 tab, tanpa Access), **viewer** (3 tab: Stations, Networks, Live map; input nonaktif, tanpa tombol simpan, kata sandi WiFi dan kunci ESP disamarkan). Tab Access milik admin memuat daftar pengguna, formulir tambah akun, dan matriks izin.
+- **Settings (`#/settings`):** grup tab dengan pil geser (Stations, Networks, Live map, ESP credentials, Access). Kartu putih berisi formulir dan daftar: kartu stasiun, baris network dengan tombol prioritas + bilah konfirmasi hapus, editor koordinat empat kolom yang menjadi dua kolom di HP (dengan chip status *Inside/Outside bounds*), kartu token ESP (tersamar, reveal/salin/rotasi), serta tabel pengguna Access.
+- **Pil sinkron:** *Synced* / *Saving…* / *Read-only* / *Saved in this browser* / *Offline*.
+- Di HP, Settings dibuka dari sheet **More**; tombol More menjadi aktif dan tidak ada overflow horizontal di lebar 390 px.
+- Mode demo lokal (`file://` tanpa server) masuk otomatis sebagai admin, tanpa tombol keluar, dan tab Access menampilkan kartu "Connect the auth server".
+
 ## Animasi dan aksesibilitas
 
 - Setiap kontrol mirip tab (tab hero, segmen rentang, chip stasiun, tab bawah, navigasi sidebar) punya umpan balik tekan, pop seleksi, kilau diagonal, dan indikator geser.
@@ -68,3 +77,5 @@ Status selalu disertai simbol dan teks, bukan warna saja.
 ## Halaman Laravel dan panel admin
 
 Proyek Laravel tetap menyediakan halaman operasional: dashboard publik (`/`), peta lokasi (`/lokasi`, Leaflet + OpenStreetMap), dan panel admin di `/admin/*` (login, kelola alat, titik lokasi, setup WiFi, rentang normal, API & integrasi, audit). Aset halaman Laravel berada di `airtracking/public/css` dan `airtracking/public/js`; screenshot lama yang menampilkan gaya sebelumnya sudah dihapus dan diganti render desain di [`dashboard-design/screenshots/`](../dashboard-design/screenshots/).
+
+Login Better Auth dan Settings di atas hanya berlaku untuk aplikasi statis di `dashboard-design/` melalui server pendamping `dashboard-design/server/`; halaman `/admin/login` Laravel dengan middleware `EnsureAdmin` tidak diubah. Kunci ingest ESP di Settings juga terpisah dari hash credential perangkat di database Laravel.
