@@ -9,11 +9,11 @@ adds **Better Auth** sign-in, roles and shared settings.
 
 ## Open it
 
-- Double-click `index.html`, or serve the folder with any static server
+- Serve the folder with the companion server below, or any static server
   (for example `php -S localhost:8000` or `python -m http.server`).
-  Opened from `file://` (or when the auth server is unreachable) the app starts
-  in **local demo mode** as an admin with settings kept in `localStorage`.
-- For real sign-in, roles and server-synced settings run the companion server
+  Sign-in always goes through the companion auth server; opened from `file://`
+  (or without the server) the login card explains how to start it.
+- For sign-in, roles and server-synced settings run the companion server
   (Node.js ≥ 22.13, tested on Node 24):
 
   ```bash
@@ -23,7 +23,7 @@ adds **Better Auth** sign-in, roles and shared settings.
   ```
 
   On first start it creates `server/data/auth.db`, runs Better Auth migrations
-  and seeds demo users plus the initial settings. See [`server/README.md`](server/README.md)
+  and seeds the initial accounts plus the initial settings. See [`server/README.md`](server/README.md)
   for environment variables, API and production notes.
 - Views are hash routes: `#/overview` (default), `#/insights`, `#/map`,
   `#/devices`, `#/alerts`, `#/settings`.
@@ -107,9 +107,9 @@ the **More** sheet. Who sees what depends on the signed-in role.
 | --- | --- |
 | **Stations** | Add stations (auto `AIR-XX` id, name, location, token, coordinates, 1–50 supported) and delete them with an inline confirm (the last remaining station cannot be deleted). Every card can rename or re-coordinate its station, set battery/pin notes, and toggle which WiFi profiles it may use. Names, counts, rollups and map pins update the dashboard immediately. |
 | **Networks** | WiFi profile library for sites with **many networks**: SSID, password, security (WPA2 / WPA3 / open), band, hidden flag, note, priority order, and assigned stations. Add, edit, delete (with confirm), reorder priority, search/filter, and reveal passwords. The explainer describes the intended failover order; the bundled ESP32 firmware still stores a single SSID (`cfg.ssid`), so multi-SSID failover needs a `WiFiMulti` firmware update. Long lists show 12 rows at a time with a **Show all** button. |
-| **Live map** | Default live-map style (satellite / street), default zoom, station-label toggle, and the latitude/longitude of each station inside the Kota Malang bounds (lat −8.0 … −7.906, lng 112.585 … 112.6535). Out-of-bounds values are rejected inline; a reset button restores the DemoSeeder coordinates. |
+| **Live map** | Default live-map style (satellite / street), default zoom, station-label toggle, and the latitude/longitude of each station inside the Kota Malang bounds (lat −8.0 … −7.906, lng 112.585 … 112.6535). Out-of-bounds values are rejected inline; a reset button restores the default coordinates. |
 | **ESP credentials** | Ingest endpoint (URL, HTTP/MQTT, interval 60–86400 s, MQTT topic pattern) and a per-station ingest key (`atk_…`) that can be revealed, copied or rotated (with confirm). Each card includes a firmware JSON snippet that never contains the key or WiFi password. Rotating a key here is separate from the Laravel device hash. |
-| **Access** | Admin only. Lists users, creates accounts (name, email, password ≥ 10, role), changes roles, bans/unbans and deletes users (with confirm); shows the role → permission matrix. In offline demo mode it shows a card asking to connect the auth server instead. |
+| **Access** | Admin only. Lists users, creates accounts (name, email, password ≥ 10, role), changes roles, bans/unbans and deletes users (with confirm); shows the role → permission matrix. |
 
 Changes are saved to `localStorage` (`at.settings.v1`) instantly and synced to
 the auth server with a debounced `PUT /api/settings` when one is present (the
@@ -131,18 +131,16 @@ sync pill shows *Synced*, *Saving…*, *Read-only* or *Saved in this browser*).
   | **Viewer** | `viewer@airtracking.local` / `Viewer#2026!` | Read-only; ESP tab hidden and keys / WiFi passwords redacted by the server |
 
   Seeding only runs while the `user` table is empty; override `SEED_*_EMAIL` /
-  `SEED_*_PASSWORD` or set `SEED_DEMO=false` in `server/.env`. Roles are enforced
+  `SEED_*_PASSWORD` or set `SEED_USERS=false` in `server/.env`. Roles are enforced
   on the server (`/api/settings`, admin endpoints via `userHasPermission`); the
   browser only mirrors them to hide or disable controls.
-- **Auth modes** in `assets/js/config.js` (`window.AT_CONFIG.auth`):
-  - `mode: 'auto'` (default) — same-origin server when reachable; otherwise a
-    local **offline demo** admin session (no sign-out, settings stay in the
-    browser).
-  - `mode: 'required'` — for production: no offline fallback. Change the seeded
-    passwords and serve over HTTPS.
-- The login card only shows the email and password fields — demo accounts are no
-  longer listed or pre-filled on the sign-in page; use the seeded credentials
-  above to sign in.
+- **Auth config** in `assets/js/config.js` (`window.AT_CONFIG.auth`):
+  `baseURL` selects the same-origin server (default) or a separate auth server.
+  There is no offline fallback session — sign-in always needs the Better Auth
+  server. Change the seeded passwords and serve over HTTPS in production.
+- The login card only shows the email and password fields — accounts are never
+  listed or pre-filled on the sign-in page; use the seeded credentials above to
+  sign in.
 - Signing out clears `at.settings.v1` so one user's cached secrets never leak to
   the next; a viewer's browser cache is replaced by the redacted server copy.
 
@@ -219,9 +217,9 @@ spec, motion tokens and design check are in [`DESIGN.md`](DESIGN.md).
 index.html                 shell, boot overlay, inline SVG sprite, login + overlays
 screenshots/               final desktop web + phone app renders (light / dark / settings)
 assets/css/app.css         all styles (tokens, desktop, phone, sheets, login, settings, motion)
-assets/js/data.js          deterministic demo data layer + formatting helpers
+assets/js/data.js          deterministic sample data layer + formatting helpers
 assets/js/ui.js            reusable HTML/SVG builders (gauge, charts, pills, …)
-assets/js/config.js        auth mode config (auto / required)
+assets/js/config.js        auth base URL config
 assets/js/auth.js          Better Auth client wrapper, session gate, role helpers
 assets/js/settings.js      settings store: localStorage + debounced /api/settings sync, redaction
 assets/js/settings-view.js Settings workspace (Stations, Networks, Map, ESP, Access)
@@ -255,7 +253,7 @@ Everything is computed **in the browser** from a deterministic seeded generator
 plausible whenever the page is opened. It is a front-end simulation of the
 Laravel app, not live telemetry.
 
-- **Stations** follow the repo’s `DemoSeeder`: `AIR-01` Kolam Utama (retention
+- **Stations** follow the built-in sample set: `AIR-01` Kolam Utama (retention
   pond), `AIR-02` Embung Sampel (sample reservoir), `AIR-03` Sungai Brantas
   Jodipan (river stream), `AIR-04` Selokan Kampus (campus canal), with
   approximate coordinates around Kota Malang.
@@ -277,7 +275,7 @@ Laravel app, not live telemetry.
   averages are all derived from the generated history.
 - **CSV export** mirrors the 30-day history table (`measured_at`, then `ph`,
   `ec`, `tds`, `do`, `temp`, `turb`) as a client-side download.
-- **Prediction** is the firmware demo’s simple logistic baseline, labelled as
+- **Prediction** is the firmware’s simple logistic baseline, labelled as
   rule-based — not a trained ML model (COD/TSS models come later, as in the
   repo).
 
@@ -305,7 +303,7 @@ tiles.
 ## Notes and limitations
 
 - No Laravel backend connection: alerts, history, compliance and predictions are
-  simulated from the same parameters and rules as the Laravel demo. To go live,
+  simulated from the same parameters and rules as the Laravel baseline predictor. To go live,
   replace the data layer in `assets/js/data.js` with calls to the Airtracking
   API. The companion auth server covers dashboard login, roles and shared
   settings only; it does not replace Laravel's `/admin` pages or store

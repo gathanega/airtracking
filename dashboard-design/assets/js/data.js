@@ -1,7 +1,7 @@
 /*
- * Airtracking · demo data layer
+ * Airtracking · sample data layer
  * Mirrors the shape of the Laravel API (/api/public/devices, /history, /limits, /predict)
- * and the DemoSeeder stations (Kota Malang), generated deterministically in the browser
+ * and the built-in station set (Kota Malang), generated deterministically in the browser
  * so the dashboard works with or without a server.
  *
  * Stations are dynamic: add / remove a station and every derived rollup (history,
@@ -78,7 +78,7 @@
     return x * x * (3 - 2 * x);
   }
 
-  /* ---------- stations (DemoSeeder) ---------- */
+  /* ---------- stations (built-in set) ---------- */
   var DEVICES = [
     {
       id: 'AIR-01', name: 'Kolam Utama', loc: 'LOK-01', kind: 'Retention pond', place: 'Kota Malang',
@@ -236,7 +236,7 @@
     return { good: good, total: total, pct: total ? good / total * 100 : 100 };
   }
 
-  /* ---------- prediction (rule-based, same idea as the Laravel demo predictor) ---------- */
+  /* ---------- prediction (rule-based, same idea as the Laravel baseline predictor) ---------- */
   function predict(id) {
     var dev = deviceById(id), pen = 0;
     K.forEach(function (k) { var s = dev.status[k]; pen += s === 'crit' ? 2 : s === 'warn' ? 0.8 : 0; });

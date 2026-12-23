@@ -6,25 +6,25 @@ use App\Models\Device;
 use App\Services\MeasurementIngestor;
 use Illuminate\Database\Seeder;
 
-/** Data contoh untuk mencoba dashboard: php artisan db:seed --class=DemoSeeder (credential: demo-credential-01 sampai -04) */
-class DemoSeeder extends Seeder
+/** Data awal untuk mencoba dashboard: php artisan db:seed --class=SampleSeeder (credential: sample-credential-01 sampai -04) */
+class SampleSeeder extends Seeder
 {
     public function run(MeasurementIngestor $ingestor): void
     {
-        // Titik contoh di sekitar Kota Malang (perkiraan). Ubah lewat admin > Titik lokasi.
-        $demo = [
+        // Titik awal di sekitar Kota Malang (perkiraan). Ubah lewat admin > Titik lokasi.
+        $stations = [
             ['AIR-01', 'Kolam Utama', 'LOK-01', 0, -7.978400, 112.634100],
             ['AIR-02', 'Embung Sampel', 'LOK-02', 1, -7.922000, 112.599000],
             ['AIR-03', 'Sungai Brantas Jodipan', 'LOK-03', 2, -7.984300, 112.639500],
             ['AIR-04', 'Selokan Kampus', 'LOK-04', 0, -7.952800, 112.614000],
         ];
 
-        foreach ($demo as $i => [$code, $name, $loc, $shift, $lat, $lng]) {
+        foreach ($stations as $i => [$code, $name, $loc, $shift, $lat, $lng]) {
             $d = Device::firstOrCreate(['code' => $code], ['name' => $name, 'location_code' => $loc]);
             if ($d->latitude === null) {
                 $d->update(['latitude' => $lat, 'longitude' => $lng]);
             }
-            $d->setCredential('demo-credential-0'.($i + 1));
+            $d->setCredential('sample-credential-0'.($i + 1));
             if ($d->measurements()->exists()) {
                 continue;   // aman dijalankan ulang: riwayat tidak digandakan
             }

@@ -182,11 +182,11 @@
           '<p class="note">Scheduled hourly across all ' + stWord(nStations()) + ' — ' + schedPct + '% of the expected ' + D.volumeMax.toLocaleString('en-US') + ' readings arrived. Darker bars are complete days; faded bars mark gaps.</p>' +
         '</article>' +
         '<article class="card in-outlook">' +
-          '<div class="card-top"><span class="card-kicker">' + ic('sparkle') + 'Quality outlook</span><span class="mini-tag">Rule-based demo</span></div>' +
+          '<div class="card-top"><span class="card-kicker">' + ic('sparkle') + 'Quality outlook</span><span class="mini-tag">Rule-based baseline</span></div>' +
           '<div class="outlook-head"><div class="outlook-label c-' + pCls + '">' + esc(p.label) + '</div><p class="outlook-sub">' + esc(dev.name) + ' · from the latest snapshot</p></div>' +
           '<div class="pbars">' + probs + '</div>' +
           '<button type="button" class="btn btn-primary btn-block" id="runPred">Run prediction ' + ic('refresh') + '</button>' +
-          '<p class="note center">Simple logistic baseline from the firmware demo — not a trained ML model (COD/TSS models come later).</p>' +
+          '<p class="note center">Simple logistic baseline — not a trained ML model (COD/TSS models come later).</p>' +
         '</article>' +
         '<article class="card in-avg">' +
           '<div class="card-top"><div><span class="card-kicker">' + ic('table') + 'Averages</span><h2 class="card-title">Parameter summary <span class="muted">· ' + esc(dev.name) + '</span></h2></div></div>' +
@@ -244,7 +244,7 @@
             '<button type="button" class="btn btn-primary btn-sm" data-open-station="' + d.id + '">Open station ' + ic('arrow-right') + '</button></div></div>' +
         '</article>';
       }).join('') + '</div>' +
-      '<p class="note center">Coordinates are the DemoSeeder’s approximate points around Kota Malang — edit them under <a class="link" href="#/settings" data-go="settings" data-set-tab="map">Settings → Live map</a>.</p>' +
+      '<p class="note center">Coordinates are approximate points around Kota Malang — edit them under <a class="link" href="#/settings" data-go="settings" data-set-tab="map">Settings → Live map</a>.</p>' +
     '</section>';
   };
 

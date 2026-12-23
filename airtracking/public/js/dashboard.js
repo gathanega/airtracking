@@ -1,17 +1,9 @@
-/* Dashboard publik AirTracking. Data dari /api/public/*; bila server tidak terjangkau, memakai data contoh. */
+/* Dashboard publik AirTracking. Data dari /api/public/*; bila server tidak terjangkau, tampilkan pesan galat. */
 (function () {
-  const { K, LIM, ST, esc, status, fmt, dt, dd, ago, worst, copy, origin, api, title, DEMO, BASE, hidePreloader } = AT;
+  const { K, LIM, ST, esc, status, fmt, dt, dd, ago, worst, copy, origin, api, title, BASE, hidePreloader } = AT;
   const $ = (id) => document.getElementById(id);
-  const S = { devs: [], sel: null, par: 'ph', days: 14, hist: [], pred: null, demo: false, cx: null, loading: true };
+  const S = { devs: [], sel: null, par: 'ph', days: 14, hist: [], pred: null, cx: null, loading: true };
   const cur = () => S.devs.find((d) => d.id === S.sel);
-
-  function get(path, demoFn) {
-    return api(path).catch((e) => {
-      if (!e.net) throw e;
-      S.demo = true; $('demo').hidden = false;
-      return demoFn();
-    });
-  }
 
   /* ---------- loading ---------- */
   function renderLoading() {
@@ -98,11 +90,11 @@
     const predPanel = `<section class="panel pred" aria-label="Prediksi kualitas air"><div><div class="lbl">Prediksi kualitas air</div>` +
       `<div class="small muted">Dari pengukuran terbaru</div></div><div id="pred">${predHtml()}</div>` +
       `<div class="row"><button class="btn" id="runpred">Jalankan prediksi</button></div>` +
-      `<p class="note" style="margin:0">Saat ini aturan sederhana sebagai contoh, bukan model ML. Model COD/TSS menyusul.</p></section>`;
+      `<p class="note" style="margin:0">Saat ini aturan sederhana (rule-based), bukan model ML. Model COD/TSS menyusul.</p></section>`;
 
     const rows = S.hist.slice(-8).reverse();
     const table = `<section class="panel"><div class="head"><h2>Riwayat pengukuran</h2>` +
-      (S.demo ? '' : `<a class="btn ghost s" href="${BASE}/api/public/devices/${encodeURIComponent(d.id)}/history.csv?days=30">Unduh CSV (30 hari)</a>`) + `</div>` +
+      `<a class="btn ghost s" href="${BASE}/api/public/devices/${encodeURIComponent(d.id)}/history.csv?days=30">Unduh CSV (30 hari)</a>` + `</div>` +
       `<div class="tw"><table><tr><th>Waktu</th>${K.map((k) => `<th>${esc(LIM[k].name)}${LIM[k].unit ? ' (' + esc(LIM[k].unit) + ')' : ''}</th>`).join('')}</tr>` +
       (rows.map((r) => `<tr><td class="mono">${dt(r.measured_at)}</td>${K.map((k) => `<td class="mono ${status(k, r[k]) === 'crit' ? 'bad' : ''}">${fmt(k, r[k])}</td>`).join('')}</tr>`).join('') ||
         `<tr><td colspan="7" style="text-align:center;color:var(--ink2)">Memuat riwayat…</td></tr>`) + `</table></div></section>`;
@@ -167,7 +159,7 @@
   }
   function runPred() {
     const id = S.sel, b = $('runpred'); if (b) { b.disabled = true; b.textContent = 'Memproses…'; }
-    get('/api/public/devices/' + encodeURIComponent(id) + '/predict', () => DEMO.predict(id))
+    api('/api/public/devices/' + encodeURIComponent(id) + '/predict')
       .then((r) => { if (S.sel === id) { S.pred = r; if ($('pred')) $('pred').innerHTML = predHtml(); } })
       .catch(() => { if ($('pred')) $('pred').innerHTML = '<div class="empty">Prediksi belum tersedia</div>'; })
       .then(() => { const b2 = $('runpred'); if (b2) { b2.disabled = false; b2.textContent = 'Jalankan prediksi'; } });
@@ -183,15 +175,15 @@
   /* ---------- muat data ---------- */
   function loadHist() {
     const id = S.sel; if (!id) return Promise.resolve();
-    return get('/api/public/devices/' + encodeURIComponent(id) + '/history?days=30&limit=1000', () => DEMO.history(id))
+    return api('/api/public/devices/' + encodeURIComponent(id) + '/history?days=30&limit=1000')
       .then((r) => { if (S.sel !== id) return; S.hist = r.data || []; renderDetail(); renderStatic(); if (!S.pred) runPred(); });
   }
 
   function load() {
     S.loading = true;
     renderLoading();
-    return get('/api/public/limits', DEMO.limits).then((l) => { Object.keys(l).forEach((k) => { LIM[k] = l[k]; }); })
-      .then(() => get('/api/public/devices', DEMO.devices))
+    return api('/api/public/limits').then((l) => { Object.keys(l).forEach((k) => { LIM[k] = l[k]; }); })
+      .then(() => api('/api/public/devices'))
       .then((d) => {
         S.devs = d;
         const h = decodeURIComponent(location.hash.slice(1));
@@ -202,7 +194,6 @@
   }
 
   setInterval(() => {
-    if (S.demo) return;
     api('/api/public/devices').then((d) => {
       const o = cur(); S.devs = d; const n = cur();
       renderTop();
@@ -210,5 +201,11 @@
     }).catch(() => {});
   }, 15000);
 
-  load().catch((e) => { hidePreloader(); $('devs').innerHTML = `<div class="empty" style="grid-column:1/-1">Gagal memuat data: ${esc(e.message)}</div>`; });
+  load().catch((e) => {
+    hidePreloader();
+    $('tiles').innerHTML = '';
+    $('devs').innerHTML = `<div class="empty" style="grid-column:1/-1">Gagal memuat data dari server: ${esc(e.message)}</div>`;
+    $('detail').innerHTML = '';
+    $('limpanel').innerHTML = '';
+  });
 })();

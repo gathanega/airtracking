@@ -267,7 +267,7 @@ key press after 0.45 s skips; a `<head>` fallback timer finishes at 6.8 s.
 
 **Login gate.** Anonymous visitors see a centered card on the ice-blue ground:
 brand lockup, a short product line, email + password fields (with an eye toggle),
-an inline error slot. No demo accounts are listed or pre-filled on the card.
+an inline error slot. No accounts are listed or pre-filled on the card.
 Below 1080 px the card becomes a full-width sheet-like panel. While a session
 is being restored the login stays hidden behind the boot curtain; once signed
 in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
@@ -336,7 +336,7 @@ Run through this list before shipping a UI change.
 
 **Content & honesty**
 
-- [ ] Demo data is labelled as simulated; predictions are labelled rule-based.
+- [ ] Simulated readings are labelled as simulated; predictions are labelled rule-based.
 - [ ] Map attribution is present and readable on both shells.
 - [ ] CSV export and the 30-day history count still work after template edits.
 - [ ] Login and Settings follow the role rules: hidden tabs are not rendered,
@@ -362,7 +362,7 @@ five routes, with no horizontal overflow at 390, 820, 1024 or 1440 px.
 index.html               shell, boot overlay, SVG sprite, login form, nav + mobile tab pill, overlays
 screenshots/             final desktop web (1440×960) and phone app (390×844) renders incl. login + settings
 assets/css/app.css       tokens, desktop shell, components, phone shell, motion, login, settings, reduced motion
-assets/js/data.js        deterministic demo data + limits/status rules
+assets/js/data.js        deterministic sample data + limits/status rules
 assets/js/ui.js          HTML/SVG builders (gauge, sparkline, trend, bars, chips)
 assets/js/config.js      auth mode config
 assets/js/auth.js        Better Auth client wrapper, session gate, role helpers

@@ -4,8 +4,8 @@
  * - Talks to the Better Auth server at config.auth.baseURL (same origin by default).
  * - Exposes window.AT_AUTH: ready promise, session/user/role, can(resource, action),
  *   signIn/signOut, api() for /api/settings and admin.* wrappers for user management.
- * - 'auto' mode falls back to a local demo session when the server is unreachable;
- *   'required' mode never falls back (production).
+ * - Sign-in goes through the Better Auth server; when it is unreachable the
+ *   login card explains how to start it (no local fallback session).
  */
 (function () {
   'use strict';
@@ -54,7 +54,7 @@
   var A = {
     ready: new Promise(function (res) { resolveReady = res; }),
     status: 'checking',   /* checking | signedin | signedout */
-    mode: 'checking',     /* checking | server | demo | offline */
+    mode: 'checking',     /* checking | server | offline */
     online: false,
     apiBase: computeApiBase(),
     user: null,
@@ -127,8 +127,8 @@
     if (side) {
       if (A.user) {
         side.innerHTML = '<span class="su-avatar" aria-hidden="true">' + esc(initials(A.user.name)) + '</span>' +
-          '<span class="su-txt"><b>' + esc(A.user.name) + '</b><small>' + esc(ROLE_INFO[A.role].label) + ' · ' + (A.mode === 'server' ? 'Better Auth' : 'Offline demo') + '</small></span>' +
-          (A.mode === 'server' ? '<button type="button" class="su-out" data-signout aria-label="Sign out" title="Sign out">' + ic('logout') + '</button>' : '');
+          '<span class="su-txt"><b>' + esc(A.user.name) + '</b><small>' + esc(ROLE_INFO[A.role].label) + ' · Better Auth</small></span>' +
+          '<button type="button" class="su-out" data-signout aria-label="Sign out" title="Sign out">' + ic('logout') + '</button>';
       } else {
         side.innerHTML = '';
       }
@@ -136,10 +136,8 @@
     var credit = document.getElementById('sideCredit');
     if (credit) {
       credit.textContent = A.mode === 'server'
-        ? 'Signed in with Better Auth. Readings are simulated from the DemoSeeder.'
-        : A.mode === 'demo'
-          ? 'Offline demo session — auth server not reachable. Settings stay in this browser only.'
-          : 'Demo build · readings simulated in-browser from the Airtracking DemoSeeder.';
+        ? 'Signed in with Better Auth · readings are simulated in your browser.'
+        : 'Airtracking · Water Quality Control · readings are simulated in your browser.';
     }
     var ini = document.getElementById('accountInitials');
     if (ini) ini.textContent = A.user ? initials(A.user.name) : 'AT';
@@ -263,7 +261,7 @@
       var go = function () { location.reload(); };
       if (A.client) Promise.resolve(A.client.signOut()).catch(function () { }).then(go, go); else go();
     } else {
-      if (window.AT_APP && window.AT_APP.toast) window.AT_APP.toast('Offline demo session — start the auth server (npm start in server/) to sign in.');
+      if (window.AT_APP && window.AT_APP.toast) window.AT_APP.toast('Not signed in — start the auth server (npm start in server/) to sign in.');
     }
   }
 
@@ -297,22 +295,11 @@
   /* ---------- boot ---------- */
   function offline(err) {
     A.error = err && err.message ? err.message : 'unreachable';
-    var required = (CFG.mode || 'auto') === 'required';
-    if (required) {
-      A.offline = true;
-      applySession(null, 'offline');
-      var where = A.apiBase || 'this origin';
-      showLogin('Can’t reach the Better Auth server at ' + where + '. Start it with `cd server && npm start`, then reload.');
-      resolveOnce(null);
-      return;
-    }
-    var role = normalizeRole(CFG.demoRole || 'admin');
-    var demo = {
-      user: { id: 'local-demo', name: CFG.demoName || 'Local Demo', email: 'demo@browser.local', role: role },
-      session: { id: 'local-demo', expiresAt: new Date(Date.now() + 86400000).toISOString() }
-    };
-    applySession(demo, 'demo');
-    resolveOnce(demo);
+    A.offline = true;
+    applySession(null, 'offline');
+    var where = A.apiBase || 'this origin';
+    showLogin('Can’t reach the Better Auth server at ' + where + '. Start it with `cd server && npm start`, then reload.');
+    resolveOnce(null);
   }
 
   function init() {

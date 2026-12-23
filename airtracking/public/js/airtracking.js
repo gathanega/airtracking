@@ -48,38 +48,6 @@
     }, function () { var e = new Error('Server tidak terjangkau'); e.net = true; throw e; });
   }
 
-  // ---- DATA CONTOH (dipakai hanya bila server tidak terjangkau) ----
-  function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  function demoHist(seed, shift) {
-    var r = rng(seed), end = Date.now() - 20 * 60000, out = [];
-    for (var i = 0; i < 90; i++) {
-      var ev = (i >= 36 && i <= 44) ? 1 : 0, up = Math.max(0, i - 83), day = Math.sin(i / 3 * Math.PI * 2 / 3), ec = 520 + shift * 90 + 30 * day + (r() - .5) * 40 + ev * 170 + up * 8;
-      out.push({ measured_at: new Date(end - (89 - i) * 8 * 3600e3).toISOString(), ph: 7.35 + .12 * day + (r() - .5) * .14 - ev * .45, ec: ec, tds: ec * .5,
-        do: 7.1 - .5 * day + (r() - .5) * .3 - ev * 1.9 - up * .34, temp: 27.4 + 1.4 * day + (r() - .5) * .4, turb: 3 + shift + (r() - .5) * 2 + ev * 7 + up * .35 });
-    }
-    return out;
-  }
-  var DH = { 'AIR-01': demoHist(2026, 0), 'AIR-02': demoHist(77, 1) };
-  var DEMO = {
-    limits: function () { return LIM; },
-    devices: function () {
-      var names = { 'AIR-01': ['Kolam Utama', 'LOK-01'], 'AIR-02': ['Embung Sampel', 'LOK-02'] };
-      return Object.keys(DH).map(function (id) {
-        var h = DH[id], l = h[h.length - 1], last = { ts: l.measured_at }; K.forEach(function (k) { last[k] = l[k]; });
-        var st = {}; K.forEach(function (k) { st[k] = status(k, l[k]); });
-        return { id: id, name: names[id][0], loc_code: names[id][1], last: last, last_seen: l.measured_at, status: st };
-      });
-    },
-    history: function (id) { return { id: id, data: DH[id] || [] }; },
-    predict: function (id) {
-      var d = DEMO.devices().filter(function (x) { return x.id === id; })[0], pen = 0;
-      K.forEach(function (k) { var s = d.status[k]; pen += s === 'crit' ? 2 : s === 'warn' ? .8 : 0; });
-      var sc = [2.2 - pen * 1.1, .8 + Math.min(pen, 2.2) * .5 - Math.abs(pen - 1.4) * .2, -.6 + pen * .9], ex = sc.map(Math.exp), sm = ex.reduce(function (a, b) { return a + b; }), L = ['aman', 'waspada', 'tercemar'];
-      var pr = ex.map(function (x) { return x / sm; });
-      return { id: id, label: L[pr.indexOf(Math.max.apply(null, pr))], model: 'contoh (lokal)', probs: pr.map(function (p, i) { return { label: L[i], p: p }; }), basis_ts: d.last.ts };
-    }
-  };
-
   // Layar muat: tutup setelah data halaman siap (minimal tampil 700 ms agar animasi terlihat).
   var mulaiMuat = Date.now();
   function hidePreloader() {
@@ -92,5 +60,5 @@
     }, sisa);
   }
 
-  window.AT = { title: title, K: K, LIM: LIM, ST: ST, esc: esc, status: status, fmt: fmt, dt: dt, dd: dd, ago: ago, worst: worst, copy: copy, origin: origin, api: api, DEMO: DEMO, BASE: BASE, hidePreloader: hidePreloader };
+  window.AT = { title: title, K: K, LIM: LIM, ST: ST, esc: esc, status: status, fmt: fmt, dt: dt, dd: dd, ago: ago, worst: worst, copy: copy, origin: origin, api: api, BASE: BASE, hidePreloader: hidePreloader };
 })();

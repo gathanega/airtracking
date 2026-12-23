@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const child = spawn(process.execPath, ['server.mjs'], {
   cwd: here,
-  env: { ...process.env, PORT: String(PORT), BETTER_AUTH_URL: BASE, DB_PATH: dbPath, TRUSTED_ORIGINS: '', SEED_DEMO: 'true' },
+  env: { ...process.env, PORT: String(PORT), BETTER_AUTH_URL: BASE, DB_PATH: dbPath, TRUSTED_ORIGINS: '', SEED_USERS: 'true' },
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let log = '';

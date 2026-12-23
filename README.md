@@ -28,8 +28,8 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 ## Fitur
 
 - **Dashboard grafis**: ringkasan alat, kartu parameter + sparkline, grafik tren 7/14/30 hari, dan riwayat pengukuran. Diperbarui otomatis tiap 15 detik.
-- **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute utama + Settings, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data DemoSeeder yang disimulasikan di browser.
-- **Login & peran (Better Auth)**: halaman masuk email + kata sandi, sesi 7 hari, dan tiga peran (**admin**, **operator**, **viewer**) yang ditegakkan di server; bisa dijalankan offline sebagai mode demo lokal.
+- **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute utama + Settings, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data stasiun contoh yang disimulasikan di browser.
+- **Login & peran (Better Auth)**: halaman masuk email + kata sandi, sesi 7 hari, dan tiga peran (**admin**, **operator**, **viewer**) yang ditegakkan di server; login selalu lewat server Better Auth tanpa sesi fallback lokal.
 - **Settings**: perpustakaan profil WiFi untuk banyak network (prioritas, pencarian, show all), titik koordinat untuk peta live, kredensial ESP per stasiun (snippet firmware tanpa kunci), setup stasiun, dan manajemen pengguna (admin).
 - **Peta lokasi alat** (Leaflet + OpenStreetMap) dengan titik berwarna sesuai status.
 - **Panel admin** untuk registrasi alat (CRUD): ID alat, nama, kode lokasi, credential, dan koordinat.
@@ -43,7 +43,7 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 
 ## Tampilan
 
-Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan rute `#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`, dan `#/settings`, tema terang/gelap, serta data DemoSeeder yang disimulasikan di browser. Untuk login dan sinkronisasi Settings, jalankan server pendamping Better Auth (lihat bagian berikut). Baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
+Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan rute `#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`, dan `#/settings`, tema terang/gelap, serta data stasiun contoh yang disimulasikan di browser. Untuk login dan sinkronisasi Settings, jalankan server pendamping Better Auth (lihat bagian berikut). Baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
 
 | Unsur | Nilai |
 | --- | --- |
@@ -82,13 +82,13 @@ Dashboard mendukung **login** dan **peran** memakai [Better Auth](https://www.be
 ```bash
 cd dashboard-design/server
 npm install
-cp .env.example .env    # opsional; nilai bawaan cukup untuk demo lokal
+cp .env.example .env    # opsional; nilai bawaan cukup untuk pengembangan lokal
 npm start               # → http://localhost:3000
 ```
 
-Saat pertama dijalankan, server membuat `data/auth.db`, menjalankan migrasi Better Auth, mengisi tiga akun demo dan dokumen settings awal. Jika `dashboard-design/index.html` dibuka langsung dari `file://` atau server tidak terjangkau, aplikasi masuk ke **mode demo lokal** sebagai admin tanpa login dan menyimpan Settings di `localStorage`.
+Saat pertama dijalankan, server membuat `data/auth.db`, menjalankan migrasi Better Auth, mengisi tiga akun awal dan dokumen settings awal. Login selalu lewat server Better Auth; jika `dashboard-design/index.html` dibuka langsung dari `file://` atau server tidak terjangkau, halaman login menampilkan pesan untuk menjalankan server.
 
-| Peran | Email (demo) | Kata sandi (demo) | Boleh melakukan |
+| Peran | Email | Kata sandi awal | Boleh melakukan |
 | --- | --- | --- | --- |
 | **Admin** | `admin@airtracking.local` | `Admin#2026!` | Semua, termasuk Settings → Access: tambah pengguna, ubah peran, ban/unban, hapus |
 | **Operator** | `operator@airtracking.local` | `Operator#2026!` | Ubah stasiun, network, peta, kredensial ESP; reveal/salin/rotasi kunci; tanpa manajemen pengguna |
@@ -96,15 +96,15 @@ Saat pertama dijalankan, server membuat `data/auth.db`, menjalankan migrasi Bett
 
 Isi **Settings**:
 
-- **Stations** — ubah nama, koordinat, catatan pin/baterai, dan penugasan network untuk empat stasiun DemoSeeder (`AIR-01` … `AIR-04`).
+- **Stations** — ubah nama, koordinat, catatan pin/baterai, dan penugasan network untuk empat stasiun awal (`AIR-01` … `AIR-04`).
 - **Networks** — perpustakaan profil WiFi untuk lokasi dengan banyak network: SSID, kata sandi, keamanan (WPA2/WPA3/open), band, hidden, catatan, prioritas, dan stasiun terpakai. Bisa tambah, ubah, hapus dengan konfirmasi, geser prioritas, cari/filter, dan tampilkan semua (12 baris per halaman). Penjelas di dalam tab menerangkan urutan failover; firmware ESP32 bawaan baru menyimpan satu SSID (`cfg.ssid`), jadi multi-SSID memerlukan pembaruan firmware ke `WiFiMulti`.
-- **Live map** — gaya peta default (satelit/jalan), zoom awal, label stasiun, dan latitude/longitude tiap stasiun di dalam batas Kota Malang (lat −8.0 … −7.906, lng 112.585 … 112.6535); nilai di luar batas ditolak inline, ada tombol reset ke koordinat DemoSeeder.
+- **Live map** — gaya peta default (satelit/jalan), zoom awal, label stasiun, dan latitude/longitude tiap stasiun di dalam batas Kota Malang (lat −8.0 … −7.906, lng 112.585 … 112.6535); nilai di luar batas ditolak inline, ada tombol reset ke koordinat awal.
 - **ESP credentials** — endpoint ingest (URL, HTTP/MQTT, interval 60–86400 detik, pola topik MQTT) dan kunci ingest per stasiun (`atk_…`) yang bisa di-reveal, disalin, atau dirotasi dengan konfirmasi. Snippet JSON firmware di tiap kartu tidak pernah memuat kunci maupun kata sandi WiFi. Kunci di sini terpisah dari hash credential perangkat di tabel `devices` Laravel.
 - **Access** (admin) — daftar pengguna, buat akun (nama, email, kata sandi ≥ 10, peran), ubah peran, ban/unban, hapus dengan konfirmasi, plus matriks izin per peran.
 
 Perubahan Settings langsung disimpan ke `localStorage` (`at.settings.v1`) dan disinkronkan ke server dengan `PUT /api/settings` (debounce); pil status menunjukkan *Synced*, *Saving…*, *Read-only*, atau *Saved in this browser*. Saat keluar, cache `at.settings.v1` dihapus; sesi viewer selalu memakai salinan server yang sudah diredaksi. Peran ditegakkan di server (`userHasPermission` pada `/api/settings` dan endpoint admin) — menyembunyikan tab di browser hanya kosmetik.
 
-**Untuk produksi:** ubah `auth.mode` menjadi `'required'` di `dashboard-design/assets/js/config.js` agar tidak pernah jatuh ke mode demo, ganti/hapus akun demo (`SEED_DEMO=false` untuk database kosong), set `BETTER_AUTH_SECRET` acak yang panjang, sajikan lewat HTTPS (set `BETTER_AUTH_URL` ke URL publik), dan biarkan `ALLOW_SIGNUP=0`. Kata sandi demo di atas hanya untuk evaluasi lokal. Detail environment, API, dan catatan produksi ada di [`dashboard-design/server/README.md`](dashboard-design/server/README.md); uji API (`npm test` di folder server) mencakup akses anonim, viewer, operator, dan admin.
+**Untuk produksi:** ganti/hapus akun awal (`SEED_USERS=false` untuk database kosong, atau `SEED_*_PASSWORD` untuk mengganti kata sandi awal), set `BETTER_AUTH_SECRET` acak yang panjang, sajikan lewat HTTPS (set `BETTER_AUTH_URL` ke URL publik), dan biarkan `ALLOW_SIGNUP=0`. Kata sandi awal di atas hanya untuk evaluasi lokal. Detail environment, API, dan catatan produksi ada di [`dashboard-design/server/README.md`](dashboard-design/server/README.md); uji API (`npm test` di folder server) mencakup akses anonim, viewer, operator, dan admin.
 
 ![Login desktop](dashboard-design/screenshots/desktop-login.png)
 
@@ -179,7 +179,7 @@ Selain web server, alat sendiri punya halaman web saat **switch AP ON**. HP ters
 - pengaturan WiFi lokasi, identitas alat, credential, alamat server, protokol, dan interval kirim,
 - ukur penuh dan kalibrasi pH, EC, dan kekeruhan.
 
-> Halaman ini dapat dilihat tanpa alat: buka `airtracking-firmware/ap_page.html` di browser dengan tambahan `?demo` pada alamatnya.
+> Halaman ini dapat dilihat tanpa alat: buka `airtracking-firmware/ap_page.html` di browser (data tampil setelah terhubung ke alat).
 
 ## Arsitektur
 
@@ -197,7 +197,7 @@ ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
 
 ```
 app/         controller, model, middleware, service (MeasurementIngestor, Quality)
-database/    migrasi dan seeder (rentang normal awal, data demo)
+database/    migrasi dan seeder (rentang normal awal, data contoh)
 docs/        skema database, panduan tampilan
 dashboard-design/  desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/, server/ (Better Auth + Settings API), DESIGN.md
 public/      aset CSS dan JS dashboard
@@ -251,7 +251,7 @@ Lanjutkan:
 ```bash
 php artisan migrate --seed                                            # tabel + rentang normal awal
 php artisan airtracking:make-admin admin@contoh.com --name="Admin"    # akan meminta kata sandi
-php artisan db:seed --class=DemoSeeder                                # opsional: 4 alat + data contoh (Kota Malang)
+php artisan db:seed --class=SampleSeeder                                # opsional: 4 alat + data contoh (Kota Malang)
 php artisan serve                                                     # http://127.0.0.1:8000
 ```
 
@@ -265,11 +265,11 @@ php artisan test
 
 ### Mengirim data percobaan
 
-Setelah alat didaftarkan di `/admin/devices` (atau memakai data demo), kirim data dengan `curl`:
+Setelah alat didaftarkan di `/admin/devices` (atau memakai data contoh), kirim data dengan `curl`:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/ingest -H "Content-Type: application/json" \
-  -d '{"id":"AIR-01","key":"demo-credential-01","loc":"LOK-01","ph":7.1,"ec":420,"tds":210,"do":6.8,"temp":27.5,"turb":3.2}'
+  -d '{"id":"AIR-01","key":"sample-credential-01","loc":"LOK-01","ph":7.1,"ec":420,"tds":210,"do":6.8,"temp":27.5,"turb":3.2}'
 ```
 
 Kartu alat di dashboard terisi setelah data masuk. Grafik riwayat muncul setelah ada minimal 2 data.

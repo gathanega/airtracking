@@ -9,6 +9,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(ParameterLimitSeeder::class);   // wajib: rentang normal
-        // $this->call(DemoSeeder::class);          // opsional: alat dan data contoh
+        // $this->call(SampleSeeder::class);         // opsional: alat dan data contoh
     }
 }

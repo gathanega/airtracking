@@ -46,9 +46,9 @@
   <form method="POST" action="{{ route('admin.devices.store') }}">
     @csrf
     <div class="f">
-      <label>ID alat<input name="code" value="{{ old('code') }}" placeholder="AIR-01" required></label>
-      <label>Nama<input name="name" value="{{ old('name') }}" placeholder="Kolam Utama" required></label>
-      <label>Kode lokasi<input name="location_code" value="{{ old('location_code') }}" placeholder="LOK-01" required></label>
+      <label>ID alat<input name="code" value="{{ old('code') }}" placeholder="mis. AIR-05" required></label>
+      <label>Nama<input name="name" value="{{ old('name') }}" placeholder="mis. Kolam Retensi" required></label>
+      <label>Kode lokasi<input name="location_code" value="{{ old('location_code') }}" placeholder="mis. LOK-05" required></label>
       <label>Latitude (opsional)<input name="latitude" value="{{ old('latitude') }}" inputmode="decimal" placeholder="-7.9800"></label>
       <label>Longitude (opsional)<input name="longitude" value="{{ old('longitude') }}" inputmode="decimal" placeholder="112.6300"></label>
       <label>Credential (min. 20 karakter; kosongkan untuk dibuat acak)<input name="credential" minlength="20" autocomplete="off"></label>

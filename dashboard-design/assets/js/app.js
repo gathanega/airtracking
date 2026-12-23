@@ -324,7 +324,7 @@
   function accountStrip() {
     if (!A || !A.user) return '';
     return '<div class="sheet-account"><span class="u-avatar" aria-hidden="true">' + U.esc(A.initials(A.user.name)) + '</span>' +
-      '<span class="u-info"><b>' + U.esc(A.user.name) + '</b><small>' + U.esc(A.user.email || '') + ' · ' + U.esc(roleLabel()) + (A.mode === 'demo' ? ' · offline demo' : '') + '</small></span>' +
+      '<span class="u-info"><b>' + U.esc(A.user.name) + '</b><small>' + U.esc(A.user.email || '') + ' · ' + U.esc(roleLabel()) + '</small></span>' +
       (A.mode === 'server' ? '<button type="button" class="btn btn-ghost btn-sm" data-signout>' + U.ic('logout') + 'Sign out</button>' : '') + '</div>';
   }
   function openAccountSheet() {
@@ -337,7 +337,7 @@
       '</div>' +
       '<p class="sheet-note">' + (isServer
         ? 'Signed in with Better Auth · session lasts 7 days and refreshes daily while you use the dashboard.'
-        : 'Offline demo session. Start the auth server (<code>npm start</code> in <code>server/</code>) and open the dashboard from it to sign in with Better Auth.') + '</p>', 'sheet-account-sheet');
+        : 'Not connected to the auth server. Start it with <code>npm start</code> in <code>server/</code> and open the dashboard from it to sign in with Better Auth.') + '</p>', 'sheet-account-sheet');
   }
   function openMoreSheet() {
     openSheet('<h3 class="sheet-title">More</h3>' + accountStrip() +
@@ -347,9 +347,9 @@
         '<button type="button" class="sheet-row" data-sheet-go="settings"><span class="sr-ic">' + U.ic('settings') + '</span><span class="sr-t">Settings</span><span class="sr-sub">Networks · map · ESP</span>' + U.ic('chevron-right') + '</button>' +
         '<button type="button" class="sheet-row" data-sheet-act="export"><span class="sr-ic">' + U.ic('download') + '</span><span class="sr-t">Export CSV</span><span class="sr-sub">' + U.esc(D.deviceById(state.station).name) + '</span>' + U.ic('chevron-right') + '</button>' +
         '<div class="sheet-row is-static"><span class="sr-ic">' + U.ic('sun') + '</span><span class="sr-t">Appearance</span><span class="sheet-seg" role="group" aria-label="Appearance"><button type="button" data-theme-set="light" aria-pressed="' + (state.theme === 'light') + '" class="' + (state.theme === 'light' ? 'is-on' : '') + '">Light</button><button type="button" data-theme-set="dark" aria-pressed="' + (state.theme === 'dark') + '" class="' + (state.theme === 'dark' ? 'is-on' : '') + '">Dark</button></span></div>' +
-        '<a class="sheet-row" href="https://github.com/gathanega/airtracking" target="_blank" rel="noopener"><span class="sr-ic">' + U.ic('sparkle') + '</span><span class="sr-t">About Airtracking</span><span class="sr-sub">v0.3.1 demo</span>' + U.ic('external') + '</a>' +
+        '<a class="sheet-row" href="https://github.com/gathanega/airtracking" target="_blank" rel="noopener"><span class="sr-ic">' + U.ic('sparkle') + '</span><span class="sr-t">About Airtracking</span><span class="sr-sub">v0.3.1</span>' + U.ic('external') + '</a>' +
       '</div>' +
-      '<p class="sheet-note">Airtracking · Water Quality Control dashboard for the water-quality platform (Laravel 13 + ESP32). Readings here are simulated in your browser from the repo’s DemoSeeder stations — connect the <code>/api/public</code> endpoints to go live.</p>', 'sheet-more');
+      '<p class="sheet-note">Airtracking · Water Quality Control dashboard for the water-quality platform (Laravel 13 + ESP32). Readings here are simulated in your browser from the built-in sample stations — connect the <code>/api/public</code> endpoints to go live.</p>', 'sheet-more');
   }
   function stationRows(q) {
     q = (q || '').trim().toLowerCase();
@@ -365,7 +365,7 @@
     openSheet('<h3 class="sheet-title">' + (focusSearch ? 'Find a station' : 'Stations in Kota Malang') + '</h3>' +
       '<label class="sheet-search">' + U.ic('search') + '<input id="sheetSearchInput" type="search" placeholder="Search station, ID or location code…" autocomplete="off" aria-label="Search stations"></label>' +
       '<div class="sheet-list" id="sheetStations">' + stationRows('') + '</div>' +
-      '<p class="sheet-note">Pin positions use the approximate DemoSeeder coordinates around Kota Malang.</p>', 'sheet-stations');
+      '<p class="sheet-note">Pin positions use approximate coordinates around Kota Malang.</p>', 'sheet-stations');
     setTimeout(function () {
       var i = document.getElementById('sheetSearchInput'); if (!i) return;
       i.addEventListener('input', function () { document.getElementById('sheetStations').innerHTML = stationRows(i.value); });
@@ -376,7 +376,7 @@
     var map = {
       score: { t: 'Water quality score', b: '<p>The score starts at <b>100</b>. Every parameter outside its normal range lowers it by <b>8.6 points</b>; a parameter inside the warning zone (within 10% of a limit) lowers it by <b>4.3 points</b>.</p><p>Ranges are Airtracking’s defaults: pH 6.5–8.5, EC ≤ 1500 µS/cm, TDS ≤ 500 ppm, DO ≥ 5 mg/L, temperature 20–32 °C, turbidity ≤ 5 NTU. Admins can tune them at <code>/admin/limits</code>.</p>' },
       consistency: { t: 'Sampling consistency', b: '<p>A day counts as <b>on plan</b> when the station delivers at least 22 of its 24 scheduled hourly readings. The last 30 days are shown, with today pro-rated by the hours elapsed.</p><p>Gaps usually mean the station was switched off for maintenance or out of Wi-Fi range — firmware buffers readings on its microSD card and uploads them on the next cycle.</p>' },
-      insight: { t: 'Ahead of last season', b: '<p>A 30-day roll-up across every station: the share of parameter readings inside target range and the average turbidity compared with the <b>' + D.turbBase.toFixed(1) + ' NTU</b> seasonal norm used in this demo.</p>' },
+      insight: { t: 'Ahead of last season', b: '<p>A 30-day roll-up across every station: the share of parameter readings inside target range and the average turbidity compared with the <b>' + D.turbBase.toFixed(1) + ' NTU</b> seasonal norm used for the sample stations.</p>' },
     }[kind];
     if (!map) return;
     openSheet('<h3 class="sheet-title">' + map.t + '</h3><div class="sheet-body">' + map.b + '</div><button type="button" class="btn btn-primary btn-block" data-sheet-close>Got it</button>', 'sheet-info');

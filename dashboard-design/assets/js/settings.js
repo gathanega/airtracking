@@ -22,7 +22,7 @@
     var out = ''; for (var j = 0; j < a.length; j++) out += pad2(a[j]); return out;
   }
   function newToken() { return 'atk_' + randHex(14); }
-  /* Deterministic local-demo tokens (28 hex chars after the prefix). */
+  /* Deterministic initial tokens (28 hex chars after the prefix). */
   function seedHex(s, len) {
     var out = '', h = 2166136261;
     for (var i = 0; out.length < len; i++) {
@@ -31,7 +31,7 @@
     }
     return out.slice(0, len);
   }
-  function seedToken(id) { return 'atk_' + seedHex('airtracking-demo:' + id, 28); }
+  function seedToken(id) { return 'atk_' + seedHex('airtracking-key:' + id, 28); }
 
   function defaultNetworks() {
     return [
@@ -144,7 +144,7 @@
 
   function emit(reason) { store.listeners.forEach(function (fn) { try { fn(reason, api); } catch (e) { } }); }
 
-  /* Apply station fields onto the demo data layer so several renders already refresh live. */
+  /* Apply station fields onto the data layer so several renders already refresh live. */
   function apply() {
     var list = store.settings.stations;
     var changed = list.length !== D.devices.length;
@@ -158,9 +158,9 @@
   }
 
   function syncInfo() {
-    var s = store.sync, mode = A ? A.mode : 'demo';
+    var s = store.sync, mode = A ? A.mode : 'offline';
     if (mode !== 'server') {
-      return { status: 'local', label: 'Saved in this browser', sub: 'Offline demo — no auth server', tone: 'warn' };
+      return { status: 'local', label: 'Saved in this browser', sub: 'Not connected to the auth server', tone: 'warn' };
     }
     if (!A.can('settings', 'update')) return { status: 'readonly', label: 'Read-only', sub: 'Your role cannot change settings', tone: 'muted' };
     if (s.status === 'saving') return { status: 'saving', label: 'Saving…', sub: 'Syncing to the auth server', tone: 'muted' };

@@ -24,12 +24,12 @@ npm run build:client   # optional, needs devDependencies (esbuild)
 ```bash
 cd server
 npm install
-cp .env.example .env   # optional — defaults work for a local demo
+cp .env.example .env   # optional — defaults work for local development
 npm start
 # → http://localhost:3000
 ```
 
-On first start the server creates `data/auth.db`, runs Better Auth migrations, seeds three demo accounts and the initial settings document.
+On first start the server creates `data/auth.db`, runs Better Auth migrations, seeds three initial accounts and the initial settings document.
 
 | Role | Email | Password | Can do |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ On first start the server creates `data/auth.db`, runs Better Auth migrations, s
 | Operator | `operator@airtracking.local` | `Operator#2026!` | Edit stations, networks, map & ESP credentials; rotate keys |
 | Viewer | `viewer@airtracking.local` | `Viewer#2026!` | Read-only; ESP keys and WiFi passwords are redacted |
 
-Change the `SEED_*_PASSWORD` values in `.env` **before** seeding for anything other than a local demo. Seeding only happens when the `user` table is empty; after that, manage accounts from **Settings → Access** as an admin.
+Change the `SEED_*_PASSWORD` values in `.env` **before** seeding for anything other than local development. Seeding only happens when the `user` table is empty; after that, manage accounts from **Settings → Access** as an admin.
 
 ## Scripts
 
@@ -45,7 +45,7 @@ Change the `SEED_*_PASSWORD` values in `.env` **before** seeding for anything ot
 | --- | --- |
 | `npm start` | Migrate, seed if empty, serve dashboard + API on `PORT` (default 3000) |
 | `npm run migrate` | Create / update Better Auth tables |
-| `npm run seed` | Seed demo accounts + settings (idempotent; safe to re-run) |
+| `npm run seed` | Seed initial accounts + settings (idempotent; safe to re-run) |
 | `npm run build:client` | Bundle `better-auth/client` into `../assets/js/vendor/better-auth-client.js` |
 | `npm test` | End-to-end API test against a running or auto-started server (see `test.mjs`) |
 
@@ -75,11 +75,10 @@ Roles are enforced on the server in `handleSettings` and by the Better Auth admi
 
 ## Production notes
 
-1. Set `auth.mode` to `'required'` in `../assets/js/config.js` so the browser never falls back to an offline demo session.
-2. Put the server behind HTTPS (reverse proxy) and set `BETTER_AUTH_URL` to the public URL. Cookies are secure when `BETTER_AUTH_URL` is `https://`.
-3. Set a long random `BETTER_AUTH_SECRET`, change/remove the demo accounts, keep `SEED_DEMO=false` on empty databases you create for production, and leave `ALLOW_SIGNUP=0`.
-4. Back up `data/auth.db` (users, sessions, settings). The database, `.env` and `data/` are git-ignored.
-5. Static serving never exposes `/server`, dotfiles or `node_modules`.
+1. Sign-in always goes through this server; put it behind HTTPS (reverse proxy) and set `BETTER_AUTH_URL` to the public URL. Cookies are secure when `BETTER_AUTH_URL` is `https://`.
+2. Set a long random `BETTER_AUTH_SECRET`, change/remove the initial accounts, keep `SEED_USERS=false` on empty databases you create for production, and leave `ALLOW_SIGNUP=0`.
+3. Back up `data/auth.db` (users, sessions, settings). The database, `.env` and `data/` are git-ignored.
+4. Static serving never exposes `/server`, dotfiles or `node_modules`.
 
 ## How this relates to the Laravel app
 

@@ -1,7 +1,7 @@
 /*
- * Seeds three demo accounts (admin, operator, viewer) and the initial dashboard
- * settings. Idempotent: existing users keep their password; demo passwords can be
- * overridden with SEED_*_PASSWORD. Set SEED_DEMO=false to skip the demo accounts.
+ * Seeds three initial accounts (admin, operator, viewer) and the initial dashboard
+ * settings. Idempotent: existing users keep their password; initial passwords can be
+ * overridden with SEED_*_PASSWORD. Set SEED_USERS=false to skip the accounts.
  *
  * The CLI (`npm run seed`) migrates first. server.mjs imports runSeed() for a
  * first-run database that has no users yet.
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { hashPassword } from 'better-auth/crypto';
 import { createHash, randomUUID } from 'node:crypto';
 
-export const DEMO_ACCOUNTS = [
+export const INITIAL_ACCOUNTS = [
   { name: 'Ayu Admin', email: (process.env.SEED_ADMIN_EMAIL || 'admin@airtracking.local').toLowerCase(), password: process.env.SEED_ADMIN_PASSWORD || 'Admin#2026!', role: 'admin' },
   { name: 'Bima Operator', email: (process.env.SEED_OPERATOR_EMAIL || 'operator@airtracking.local').toLowerCase(), password: process.env.SEED_OPERATOR_PASSWORD || 'Operator#2026!', role: 'operator' },
   { name: 'Citra Viewer', email: (process.env.SEED_VIEWER_EMAIL || 'viewer@airtracking.local').toLowerCase(), password: process.env.SEED_VIEWER_PASSWORD || 'Viewer#2026!', role: 'viewer' }
@@ -19,8 +19,8 @@ export const DEMO_ACCOUNTS = [
 function nowIso() { return new Date().toISOString(); }
 
 function seedStaffToken(seed) {
-  /* Deterministic demo device key so screenshots and tests stay stable. */
-  return 'atk_' + createHash('sha256').update('airtracking-demo:' + seed).digest('hex').slice(0, 28);
+  /* Deterministic initial device key so screenshots and tests stay stable. */
+  return 'atk_' + createHash('sha256').update('airtracking-key:' + seed).digest('hex').slice(0, 28);
 }
 
 export async function runSeed(options) {
@@ -29,7 +29,7 @@ export async function runSeed(options) {
   const { db } = await import('./auth.mjs');
 
   const results = [];
-  for (const acc of DEMO_ACCOUNTS) {
+  for (const acc of INITIAL_ACCOUNTS) {
     const row = db.prepare('SELECT id, role FROM user WHERE email = ?').get(acc.email);
     if (row) {
       if (row.role !== acc.role) db.prepare('UPDATE user SET role = ?, updatedAt = ? WHERE id = ?').run(acc.role, nowIso(), row.id);
@@ -70,7 +70,7 @@ export async function runSeed(options) {
   }
 
   for (const r of results) {
-    const acc = DEMO_ACCOUNTS.find(function (a) { return a.email === r.email; });
+    const acc = INITIAL_ACCOUNTS.find(function (a) { return a.email === r.email; });
     log((r.created ? 'Created ' : 'Exists  ') + r.email + '  [' + r.role + ']' + (r.created ? '  password: ' + acc.password : ''));
   }
   return results;
@@ -78,8 +78,8 @@ export async function runSeed(options) {
 
 /* CLI entry: `npm run seed` */
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  if (process.env.SEED_DEMO === 'false') {
-    console.log('SEED_DEMO=false — demo accounts skipped.');
+  if (process.env.SEED_USERS === 'false') {
+    console.log('SEED_USERS=false — initial accounts skipped.');
   } else {
     const { migrate } = await import('./migrate.mjs');
     await migrate();

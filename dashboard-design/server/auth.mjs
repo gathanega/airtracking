@@ -77,7 +77,7 @@ export const auth = betterAuth({
   ]
 });
 
-/* Deterministic demo device key derived from a seed, so screenshots/tests are stable. */
+/* Deterministic default device key derived from a seed, so screenshots/tests are stable. */
 export function derivedToken(seed) {
-  return 'atk_' + createHash('sha256').update('airtracking-demo:' + seed).digest('hex').slice(0, 28);
+  return 'atk_' + createHash('sha256').update('airtracking-key:' + seed).digest('hex').slice(0, 28);
 }

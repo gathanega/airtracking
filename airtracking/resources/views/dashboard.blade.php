@@ -8,7 +8,6 @@
   <h1>Dashboard kualitas air</h1>
   <div class="sub">Terbuka untuk umum, tanpa login</div>
 </div>
-<span class="badge-ex" id="demo" hidden style="align-self:flex-start">Data contoh, server belum terhubung</span>
 
 <section class="tiles" id="tiles" aria-label="Ringkasan"></section>
 <h2>Daftar alat</h2>

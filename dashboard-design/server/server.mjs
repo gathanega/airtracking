@@ -242,8 +242,8 @@ async function handler(req, res) {
 /* ---------- boot ---------- */
 await migrate();
 const userCount = db.prepare('SELECT COUNT(*) AS n FROM user').get().n;
-if (userCount === 0 && process.env.SEED_DEMO !== 'false') {
-  console.log('No users yet — seeding demo accounts…');
+if (userCount === 0 && process.env.SEED_USERS !== 'false') {
+  console.log('No users yet — seeding initial accounts…');
   await runSeed();
 }
 
@@ -258,6 +258,6 @@ http.createServer(function (req, res) {
   console.log('  Airtracking dashboard + Better Auth');
   console.log('  → ' + baseURL + '  (dashboard and /api/auth on the same origin)');
   console.log('  → database: ' + path.join('server', 'data', 'auth.db'));
-  console.log('  Demo accounts: admin@airtracking.local / Admin#2026!  ·  operator@airtracking.local / Operator#2026!  ·  viewer@airtracking.local / Viewer#2026!');
+  console.log('  Initial accounts: admin@airtracking.local / Admin#2026!  ·  operator@airtracking.local / Operator#2026!  ·  viewer@airtracking.local / Viewer#2026!');
   console.log('');
 });

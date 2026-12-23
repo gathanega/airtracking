@@ -12,7 +12,7 @@ DOIT DevKit V1 (lihat tabel pinout di bawah).
 ## Isi folder
 
 ```
-ap_page.html    SUMBER halaman mode AP (1 file HTML). Buka langsung di browser + ?demo untuk melihat tampilan tanpa alat.
+ap_page.html    SUMBER halaman mode AP (1 file HTML). Buka langsung di browser untuk melihat tampilan tanpa alat.
 controller/     ESP32 #1: jadwal, rail daya, SD, RTC, LCD, WiFi, kirim ke server, MODE AP
   controller.ino  config.h  settings.h  hw.h  state.h  node_link.h  storage.h  net.h  lcd_ui.h  ap_mode.h  ap_page.h  protocol.h
 sensor_node/    ESP32 #2: ADS1115 (pH, EC, kekeruhan), DS18B20, DO RS485 (fase 2), kalibrasi

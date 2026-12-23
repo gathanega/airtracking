@@ -60,12 +60,12 @@ Status selalu disertai simbol dan teks, bukan warna saja.
 
 ## Login, peran, dan Settings
 
-- **Gerbang login:** pengunjung anonim melihat kartu login di tengah latar biru es (logo, email, kata sandi dengan tombol mata, dan pesan galat inline; tanpa daftar akun demo dan tanpa teks demo di halaman). Di HP kartu memenuhi lebar layar. Setelah masuk, `#login` disembunyikan dan shell dashboard ditampilkan.
+- **Gerbang login:** pengunjung anonim melihat kartu login di tengah latar biru es (logo, email, kata sandi dengan tombol mata, dan pesan galat inline; tanpa daftar akun dan tanpa teks mode lokal di halaman). Di HP kartu memenuhi lebar layar. Setelah masuk, `#login` disembunyikan dan shell dashboard ditampilkan.
 - **Peran:** **admin** (5 tab Settings termasuk Access), **operator** (4 tab, tanpa Access), **viewer** (3 tab: Stations, Networks, Live map; input nonaktif, tanpa tombol simpan, kata sandi WiFi dan kunci ESP disamarkan). Tab Access milik admin memuat daftar pengguna, formulir tambah akun, dan matriks izin.
 - **Settings (`#/settings`):** grup tab dengan pil geser (Stations, Networks, Live map, ESP credentials, Access). Kartu putih berisi formulir dan daftar: kartu stasiun, baris network dengan tombol prioritas + bilah konfirmasi hapus, editor koordinat empat kolom yang menjadi dua kolom di HP (dengan chip status *Inside/Outside bounds*), kartu token ESP (tersamar, reveal/salin/rotasi), serta tabel pengguna Access.
 - **Pil sinkron:** *Synced* / *Saving…* / *Read-only* / *Saved in this browser* / *Offline*.
 - Di HP, Settings dibuka dari sheet **More**; tombol More menjadi aktif dan tidak ada overflow horizontal di lebar 390 px.
-- Mode demo lokal (`file://` tanpa server) masuk otomatis sebagai admin, tanpa tombol keluar, dan tab Access menampilkan kartu "Connect the auth server".
+- Tanpa server (`file://`): login tidak bisa dipakai dan kartu login menampilkan pesan untuk menjalankan server Better Auth; tidak ada sesi lokal otomatis.
 
 ## Animasi dan aksesibilitas
 

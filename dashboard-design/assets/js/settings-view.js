@@ -160,7 +160,7 @@
         '<p class="set-desc">Station ID <code>' + esc(id) + '</code> is assigned automatically. A 30-day deterministic reading history, alerts and scores are generated as soon as you save.</p></div>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-set-act="station-add-cancel">' + ic('close') + 'Cancel</button></div>' +
       '<div class="form-grid cols-4">' +
-        field('Station name', 'name', '', { span: 2, attrs: 'maxlength="100" required placeholder="e.g. Sumbersari Drain"' }) +
+        field('Station name', 'name', '', { span: 2, attrs: 'maxlength="100" required placeholder="e.g. Kolam Retensi"' }) +
         field('Location code', 'loc', 'LOK-' + (String(S.get().stations.length + 1).length < 2 ? '0' : '') + (S.get().stations.length + 1), { attrs: 'maxlength="32" required' }) +
         field('Station type', 'kind', 'Monitoring station', { attrs: 'maxlength="60" required' }) +
         field('Area / city', 'place', 'Kota Malang', { span: 2, attrs: 'maxlength="60"' }) +
@@ -200,7 +200,7 @@
         selectField('Security', 'security', v.security, [['wpa2', 'WPA2-PSK'], ['wpa3', 'WPA3-SAE'], ['open', 'Open (no password)']]) +
         selectField('Band', 'band', v.band, [['2.4 GHz', '2.4 GHz (ESP32)'], ['5 GHz', '5 GHz (not ESP32)'], ['auto', 'Auto']]) +
         field('Password', 'password', v.password, { span: 2, type: 'text', cls: 'mono', attrs: 'maxlength="128" placeholder="At least 8 characters" autocomplete="new-password"' }) +
-        field('Note', 'note', v.note, { span: 2, attrs: 'maxlength="200" placeholder="e.g. lab backbone, backup when teaching hours start"' }) +
+        field('Note', 'note', v.note, { span: 2, attrs: 'maxlength="200" placeholder="e.g. lab backbone, backup during class hours"' }) +
         '<div class="field span-all"><span>Stations that may use this network</span><div class="pick-chips">' + stationPicks + '</div></div>' +
         '<label class="switch span-all"><input type="checkbox" name="hidden"' + (v.hidden ? ' checked' : '') + '><span class="switch-tr"></span><span class="switch-txt">Hidden SSID (network does not broadcast its name)</span></label>' +
         errHTML() +
@@ -351,7 +351,7 @@
           errHTML() +
           '<div class="form-actions">' +
             (canEdit() ? '<button type="submit" class="btn btn-primary btn-sm">' + ic('check') + '<span>Save coordinates</span></button>' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-set-act="map-reset-coords">' + ic('refresh') + 'Reset to DemoSeeder points</button>' : '') +
+              '<button type="button" class="btn btn-ghost btn-sm" data-set-act="map-reset-coords">' + ic('refresh') + 'Reset to default points</button>' : '') +
             '<span class="form-note">Points outside the Kota Malang imagery bounds are rejected so pins never land off the map.</span>' +
           '</div>' +
         '</form>' +
@@ -377,7 +377,7 @@
       ? '<div class="confirm-bar">' + ic('alert') + '<span>Rotate key for <strong>' + esc(s.id) + '</strong>? The previous key stops working in this workspace immediately.</span><button type="button" class="btn btn-danger btn-sm" data-set-act="tok-rotate-confirm" data-id="' + esc(s.id) + '">' + ic('refresh') + 'Rotate key</button><button type="button" class="btn btn-ghost btn-sm" data-set-act="tok-cancel">Cancel</button></div>'
       : '';
     return '<article class="tok-card" data-tok-card="' + esc(s.id) + '">' +
-      '<div class="tok-head"><div class="tok-title"><span class="stc-id">' + esc(s.id) + '</span><b>' + esc(s.name) + '</b></div><span class="tok-stamp">' + (s.tokenRotatedAt ? 'Rotated ' + esc(D.fmtShortWhen(s.tokenRotatedAt)) : 'DemoSeeder key') + '</span></div>' +
+      '<div class="tok-head"><div class="tok-title"><span class="stc-id">' + esc(s.id) + '</span><b>' + esc(s.name) + '</b></div><span class="tok-stamp">' + (s.tokenRotatedAt ? 'Rotated ' + esc(D.fmtShortWhen(s.tokenRotatedAt)) : 'Initial key') + '</span></div>' +
       '<div class="tok-label">Ingest key <span>sent as <code>key</code> with <code>id</code></span></div>' +
       '<div class="tok-val mono' + (revealed ? '' : ' is-masked') + '" data-tok-val="' + esc(s.id) + '">' + esc(shown) + '</div>' +
       '<div class="tok-actions">' +
@@ -398,7 +398,7 @@
             '<p class="set-desc">The server address, protocol and upload interval written into each station’s firmware configuration.</p></div></div>' +
           '<form class="set-form" data-set-form="esp" novalidate>' +
             '<div class="form-grid cols-4">' +
-              field('Server URL / host', 'server', e.server, { span: 2, attrs: 'maxlength="300" placeholder="http://localhost:8000/api/ingest"', cls: 'mono' }) +
+              field('Server URL / host', 'server', e.server, { span: 2, attrs: 'maxlength="300" placeholder="https://your-server.example/api/ingest"', cls: 'mono' }) +
               selectField('Protocol', 'protocol', e.protocol, [['http', 'HTTP POST'], ['mqtt', 'MQTT publish']]) +
               field('Interval (s)', 'interval', e.interval, { type: 'number', step: '1', cls: 'mono', attrs: 'min="60" max="86400" inputmode="numeric"' }) +
               field('MQTT topic pattern', 'mqttTopic', e.mqttTopic, { span: 2, cls: 'mono', attrs: 'maxlength="120" placeholder="airtracking/%s/data"' }) +
@@ -491,7 +491,7 @@
   function accessOffline() {
     return '<div class="card access-offline">' +
       '<div class="set-card-head"><div><span class="card-kicker">' + ic('shield') + 'Access · Better Auth</span><h2 class="card-title">Users &amp; roles</h2>' +
-        '<p class="set-desc">User management is handled by the Better Auth admin plugin on the auth server. This browser is running the offline demo, so there are no accounts to manage yet.</p></div></div>' +
+        '<p class="set-desc">User management is handled by the Better Auth admin plugin on the auth server. This browser is not connected to the auth server, so accounts cannot be managed here yet.</p></div></div>' +
       callout('info', 'Connect the auth server.', 'Start it with <code>cd server &amp;&amp; npm start</code> and open <code>http://localhost:3000</code>. Sign in as an admin, then come back here to create users, change roles, ban or remove accounts.', 'info') +
       '<div class="access-offline-actions"><button type="button" class="btn btn-primary btn-sm" data-set-act="access-retry">' + ic('refresh') + 'Retry connection</button><span class="form-note">Reloads the page and re-checks the auth server.</span></div>' +
       '<div class="access-offline-preview"><h3>Planned roles</h3>' + matrixHTML() + '</div>' +
@@ -525,7 +525,7 @@
           '<div class="set-card-head"><div><span class="card-kicker">' + ic('user') + 'New account</span><h2 class="card-title">Add user</h2></div></div>' +
           '<form class="set-form" data-set-form="user" novalidate>' +
             '<div class="form-grid cols-2">' +
-              field('Full name', 'name', '', { attrs: 'maxlength="80" required placeholder="e.g. Dewi Operator"' }) +
+              field('Full name', 'name', '', { attrs: 'maxlength="80" required placeholder="e.g. Ayu Lestari"' }) +
               field('Email', 'email', '', { type: 'email', attrs: 'maxlength="160" required placeholder="name@organisation.id"', cls: 'mono' }) +
               field('Temporary password', 'password', '', { type: 'text', cls: 'mono', attrs: 'minlength="10" maxlength="128" required placeholder="At least 10 characters" autocomplete="new-password"' }) +
               '<label class="field"><span>Role</span><select class="inp" name="role">' + roleOpts + '</select></label>' +
@@ -774,7 +774,7 @@
     }
     if (act === 'map-reset-coords') {
       e.preventDefault(); if (!canEdit()) return true;
-      S.resetCoords(); rerender(); toast('DemoSeeder coordinates restored');
+      S.resetCoords(); rerender(); toast('Default coordinates restored');
       return true;
     }
     if (act === 'net-add') {
