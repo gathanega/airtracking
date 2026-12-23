@@ -1,38 +1,49 @@
-# 💧 AirTracking
+<div align="center">
 
-Platform IoT pemantauan kualitas air berbasis **Laravel** dan **ESP32**: **pH, EC, TDS, DO (oksigen terlarut), suhu, serta kekeruhan**, lengkap dengan dashboard dan API. Alat portable berbasis **ESP32** mengukur parameter tersebut lalu mengirim datanya lewat HTTP ke server **Laravel**. Antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step) dengan **login, peran, dan Settings** memakai **Better Auth** lewat server pendamping Node.js di `dashboard-design/server/`, sementara panel admin tetap berjalan di Laravel.
+<img src="dashboard-design/brand/airtracking-icon.svg" alt="Logo AirTracking" width="80">
+
+# AirTracking
+
+**Sistem pemantauan kualitas air IoT — Laravel + ESP32 + dashboard web biru-putih**
+
+AirTracking memantau **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan** air. Alat portable berbasis **ESP32** mengukur parameter tersebut lalu mengirim datanya lewat HTTP ke server **Laravel**; dashboard web menampilkan ringkasan, tren, peta, dan peringatan. Antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step) dengan **login, peran, dan Settings** memakai **Better Auth** lewat server pendamping Node.js di `dashboard-design/server/`, sementara panel admin tetap berjalan di Laravel.
 
 ![PHP](https://img.shields.io/badge/PHP-8.4%2B-777BB4?logo=php&logoColor=white)
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
 ![ESP32](https://img.shields.io/badge/ESP32-Arduino-00979D?logo=arduino&logoColor=white)
 ![Database](https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-4479A1)
+![Node.js](https://img.shields.io/badge/Node.js-22.13%2B%20%7C%2024-5FA04E?logo=nodedotjs&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-3DA639?logo=opensourceinitiative&logoColor=white)
 
-| Desktop web | Phone app |
-| --- | --- |
-| ![Dashboard desktop AirTracking](dashboard-design/screenshots/desktop-overview.png) | ![Dashboard phone AirTracking](dashboard-design/screenshots/phone-overview.png) |
+[Mulai Cepat](#mulai-cepat) · [Fitur](#fitur) · [Tampilan](#tampilan) · [Arsitektur](#arsitektur) · [Struktur Proyek](#struktur-proyek) · [Referensi API](#referensi-api)
 
-## Daftar isi
+</div>
 
-- [Fitur](#fitur)
-- [Tampilan](#tampilan)
-- [Arsitektur](#arsitektur)
-- [Struktur folder](#struktur-folder)
-- [Instalasi server (web)](#instalasi-server-web)
-- [Instalasi firmware (alat)](#instalasi-firmware-alat)
-- [Format data dan API](#format-data-dan-api)
-- [Hardware](#hardware)
-- [Pemecahan masalah](#pemecahan-masalah)
-- [Keamanan](#keamanan)
-- [Status dan rencana pengembangan](#status-dan-rencana-pengembangan)
-- [Kredit](#kredit)
-- [Lisensi](#lisensi)
+---
+
+## Daftar Isi
+
+1. [Fitur](#fitur)
+2. [Mulai Cepat](#mulai-cepat)
+3. [Tampilan](#tampilan)
+4. [Arsitektur](#arsitektur)
+5. [Struktur Proyek](#struktur-proyek)
+6. [Instalasi Server (Web)](#instalasi-server-web)
+7. [Instalasi Firmware (Alat)](#instalasi-firmware-alat)
+8. [Referensi API](#referensi-api)
+9. [Hardware](#hardware)
+10. [Pemecahan Masalah](#pemecahan-masalah)
+11. [Keamanan](#keamanan)
+12. [Status dan Rencana Pengembangan](#status-dan-rencana-pengembangan)
+13. [Lisensi & Kredit](#lisensi--kredit)
+
+---
 
 ## Fitur
 
 - **Dashboard grafis**: ringkasan alat, kartu parameter + sparkline, grafik tren 7/14/30 hari, dan riwayat pengukuran. Diperbarui otomatis tiap 15 detik.
 - **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute utama + Settings, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data stasiun contoh yang disimulasikan di browser.
-- **Login & peran (Better Auth)**: halaman masuk email + kata sandi, sesi 7 hari, dan tiga peran (**admin**, **operator**, **viewer**) yang ditegakkan di server; login selalu lewat server Better Auth tanpa sesi fallback lokal.
+- **Login & peran (Better Auth)**: halaman masuk email + kata sandi, sesi 7 hari, dan tiga peran (**admin**, **operator**, **viewer**) yang ditegakkan di server; login selalu lewat server Better Auth tanpa sesi cadangan lokal.
 - **Settings**: perpustakaan profil WiFi untuk banyak network (prioritas, pencarian, show all), titik koordinat untuk peta live, kredensial ESP per stasiun (snippet firmware tanpa kunci), setup stasiun, dan manajemen pengguna (admin).
 - **Peta lokasi alat** (Leaflet + OpenStreetMap) dengan titik berwarna sesuai status.
 - **Panel admin** untuk registrasi alat (CRUD): ID alat, nama, kode lokasi, credential, dan koordinat.
@@ -44,9 +55,50 @@ Platform IoT pemantauan kualitas air berbasis **Laravel** dan **ESP32**: **pH, E
 - **Layar muat penuh** di halaman depan (preloader) dan **opsi tema terang/gelap** (toggle di header).
 - Credential alat disimpan sebagai hash dan tidak pernah ditampilkan oleh API publik.
 
+## Mulai Cepat
+
+Prasyarat: **PHP 8.4.1+** dan **Composer** untuk server Laravel, **Node.js 22.13+** (diuji di Node 24) untuk dashboard biru-putih beserta server Better Auth, serta **Arduino IDE + core ESP32** untuk firmware alat.
+
+### A. Server Laravel (web + panel admin)
+
+```bash
+git clone https://github.com/gathanega/airtracking.git
+cd airtracking/airtracking      # folder aplikasi Laravel di dalam repo
+
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan airtracking:make-admin admin@contoh.com --name="Admin"
+php artisan serve               # → http://127.0.0.1:8000
+```
+
+> `.env.example` bawaan memakai SQLite (`database/database.sqlite`). Ingin MySQL/MariaDB atau PostgreSQL? Ubah `DB_*` di `.env` — lihat [Instalasi Server (Web)](#instalasi-server-web). Butuh data contoh untuk mencoba API? Jalankan `php artisan db:seed --class=SampleSeeder` (opsional).
+
+### B. Dashboard biru-putih + server Better Auth
+
+```bash
+cd dashboard-design/server    # dari root repo hasil clone
+npm install
+cp .env.example .env          # opsional; nilai bawaan cukup untuk pengembangan lokal
+npm start                     # → http://localhost:3000
+```
+
+Saat pertama dijalankan, server membuat `data/auth.db`, menjalankan migrasi Better Auth, mengisi tiga akun awal dan dokumen settings awal. Login selalu lewat server Better Auth; jika `dashboard-design/index.html` dibuka langsung dari `file://` atau server tidak terjangkau, halaman login menampilkan pesan untuk menjalankan server. Detail akun awal, peran, dan produksi ada di [Login, peran, dan Settings](#login-peran-dan-settings-better-auth).
+
+| Alamat | Isi |
+|---|---|
+| `http://127.0.0.1:8000/` | Dashboard Laravel publik |
+| `http://127.0.0.1:8000/admin/login` | Panel admin Laravel |
+| `http://127.0.0.1:8000/lokasi` | Peta lokasi alat (Leaflet + OpenStreetMap) |
+| `http://localhost:3000/` | Dashboard biru-putih (desktop web + phone app) lewat server Better Auth |
+| `http://192.168.4.1` | Halaman setup alat saat mode AP (HP tersambung ke WiFi `AirTrack-<ID>`) |
+
+> Firmware ESP32 di-upload lewat Arduino IDE; langkahnya ada di [Instalasi Firmware (Alat)](#instalasi-firmware-alat).
+
 ## Tampilan
 
-Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan rute `#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`, dan `#/settings`, tema terang/gelap, serta data stasiun contoh yang disimulasikan di browser. Untuk login dan sinkronisasi Settings, jalankan server pendamping Better Auth (lihat bagian berikut). Baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
+Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: latar biru es, kartu putih, aksi biru azure, dan status yang tetap mudah dibedakan. Desain yang berlaku sekarang ada di [`dashboard-design/`](dashboard-design/): satu aplikasi statis mandiri berisi shell **desktop web** (≥ 1080 px) dan **phone app** (< 1080 px), dengan rute `#/overview`, `#/insights`, `#/map`, `#/devices`, `#/alerts`, dan `#/settings`, tema terang/gelap, serta data stasiun contoh yang disimulasikan di browser. Untuk login dan sinkronisasi Settings, jalankan server pendamping Better Auth (lihat [Mulai Cepat](#mulai-cepat)). Baca token dan spesifikasi interaksinya di [`dashboard-design/DESIGN.md`](dashboard-design/DESIGN.md).
 
 | Unsur | Nilai |
 | --- | --- |
@@ -186,7 +238,7 @@ Selain web server, alat sendiri punya halaman web saat **switch AP ON**. HP ters
 
 ## Arsitektur
 
-```
+```text
 ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
                                    │  HTTP POST /api/ingest  (ID alat + credential)
                                    ▼
@@ -194,54 +246,41 @@ ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
                                    ▲
                                    │  baca data (API publik, tanpa login)
                           Dashboard web (halaman publik)
+
+dashboard-design/index.html (desktop web + phone app, data stasiun di browser)
+                                   │  /api/auth/*, /api/settings
+                                   ▼
+        server/ Node.js (Better Auth + Settings API)  ──►  data/auth.db (SQLite)
 ```
 
-## Struktur folder
+## Struktur Proyek
 
-```
-airtracking/           aplikasi Laravel
-  app/                 controller, model, middleware, service (MeasurementIngestor, Quality)
-  database/            migrasi dan seeder (rentang normal awal, SampleSeeder opsional)
-  docs/                skema database (skema-database.md) dan OpenAPI (openapi.yaml)
-  public/              aset CSS dan JS dashboard Laravel
-  resources/           tampilan (Blade), CSS, JS
-  routes/              web.php, api.php
-  tests/               tes otomatis
-airtracking-firmware/  firmware ESP32: controller/ dan sensor_node/ (lihat airtracking-firmware/README.md)
-dashboard-design/      desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/, server/ (Better Auth + Settings API), DESIGN.md
-docs/                  panduan tampilan (docs/TAMPILAN.md)
-LICENSE                lisensi MIT
-README.md
-```
+| Berkas / folder | Isi |
+|---|---|
+| `airtracking/` | Aplikasi Laravel: `app/` (controller, model, middleware, service `MeasurementIngestor` & `Quality`), `database/` (migrasi dan seeder; `SampleSeeder` opsional), `docs/` (`skema-database.md`, `openapi.yaml`), `public/` (aset CSS dan JS dashboard), `resources/` (Blade, CSS, JS), `routes/` (`web.php`, `api.php`), `tests/` (tes otomatis) |
+| `airtracking-firmware/` | Firmware ESP32: `controller/` dan `sensor_node/` — lihat [`airtracking-firmware/README.md`](airtracking-firmware/README.md) |
+| `dashboard-design/` | Dashboard statis biru-putih (desktop web + phone app): `index.html`, `assets/` (CSS, JS, font Sora + DM Sans, gambar), `brand/` (logo & ikon), `screenshots/`, `server/` (Better Auth + Settings API), `DESIGN.md` |
+| `docs/` | Panduan tampilan: [`TAMPILAN.md`](docs/TAMPILAN.md) |
+| `README.md` | Dokumentasi ini |
+| `LICENSE` | Lisensi MIT |
 
-## Instalasi server (web)
+## Instalasi Server (Web)
 
-### Kebutuhan
+### 1. Kebutuhan
 
 - PHP **8.4.1 atau lebih baru** (sesuai `composer.lock`, yang memakai Symfony 8) (ekstensi umum Laravel: `mbstring`, `xml`, `curl`, `zip`, dan driver database yang dipakai)
 - [Composer](https://getcomposer.org/)
 - Database: SQLite (paling mudah untuk mencoba), MySQL/MariaDB, atau PostgreSQL
 - Node.js + npm hanya bila ingin membangun ulang aset lewat Vite (opsional)
 
-### Langkah cepat (lokal)
+### 2. Database
 
-Repo GitHub [`gathanega/airtracking`](https://github.com/gathanega/airtracking) berisi aplikasi Laravel di `airtracking/`, firmware di `airtracking-firmware/`, dan dashboard statis di `dashboard-design/`. Perintah PHP, Composer, dan Artisan di bawah dijalankan dari folder `airtracking/` (aplikasi Laravel).
-
-```bash
-git clone https://github.com/gathanega/airtracking.git
-cd airtracking/airtracking      # folder aplikasi Laravel di dalam repo
-
-composer install
-cp .env.example .env
-php artisan key:generate
-```
-
-Atur database di `.env`. Pilih salah satu:
+`.env.example` bawaan sudah memakai SQLite. Untuk database lain, ubah `DB_*` di `.env`:
 
 ```env
-# Opsi A: SQLite (tanpa server database)
+# Opsi A: SQLite (tanpa server database) — bawaan .env.example
 DB_CONNECTION=sqlite
-# lalu buat berkasnya:  touch database/database.sqlite
+DB_DATABASE=database/database.sqlite
 
 # Opsi B: MySQL / MariaDB
 DB_CONNECTION=mysql
@@ -251,30 +290,28 @@ DB_DATABASE=airtracking
 DB_USERNAME=...
 DB_PASSWORD=...
 # PostgreSQL: DB_CONNECTION=pgsql dan DB_PORT=5432
-
-APP_TIMEZONE=UTC      # biarkan UTC; waktu ditampilkan sesuai zona browser
 ```
 
-Lanjutkan:
+### 3. Migrasi, akun admin, dan data contoh
 
 ```bash
-php artisan migrate --seed                                            # tabel + rentang normal awal
-php artisan airtracking:make-admin admin@contoh.com --name="Admin"    # akan meminta kata sandi
-php artisan db:seed --class=SampleSeeder                                # opsional: 4 alat + data contoh (Kota Malang)
-php artisan serve                                                     # http://127.0.0.1:8000
+php artisan migrate --seed                                          # tabel + rentang normal awal
+php artisan airtracking:make-admin admin@contoh.com --name="Admin"  # akan meminta kata sandi
+php artisan db:seed --class=SampleSeeder                            # opsional: 4 alat + riwayat contoh (Kota Malang)
+```
+
+### 4. Jalankan dan uji
+
+```bash
+php artisan serve        # http://127.0.0.1:8000
+php artisan test         # tes otomatis
 ```
 
 Buka `http://127.0.0.1:8000` untuk dashboard dan `http://127.0.0.1:8000/admin/login` untuk panel admin.
 
-Jalankan tes otomatis:
-
-```bash
-php artisan test
-```
-
 ### Mengirim data percobaan
 
-Setelah alat didaftarkan di `/admin/devices` (atau memakai data contoh), kirim data dengan `curl`:
+Setelah alat didaftarkan di `/admin/devices` (atau memakai `SampleSeeder`), kirim data dengan `curl`:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/ingest -H "Content-Type: application/json" \
@@ -298,7 +335,7 @@ php artisan config:cache && php artisan route:cache
 
 Jalankan lewat PHP-FPM + nginx, dan pantau dengan systemd bila memakai worker antrean.
 
-## Instalasi firmware (alat)
+## Instalasi Firmware (Alat)
 
 Firmware Arduino untuk **dua board DOIT ESP32 DevKit V1 (30 pin)**: `controller` (jadwal, daya, microSD, RTC, LCD, WiFi, kirim ke server, mode AP) dan `sensor_node` (ADS1115, DS18B20, kalibrasi). Rincian lengkap ada di [`airtracking-firmware/README.md`](airtracking-firmware/README.md).
 
@@ -335,7 +372,7 @@ Buka `airtracking-firmware/controller/controller.ino` dan `airtracking-firmware/
 
 > **Status firmware:** kode sudah ditulis dan dicek sintaksnya, tetapi **belum diuji di hardware** dengan toolchain ESP32 asli. Siapkan waktu uji bench pertama (panduan ada di `airtracking-firmware/README.md`).
 
-## Format data dan API
+## Referensi API
 
 Data dari alat (`POST /api/ingest`, 120 permintaan per menit per IP):
 
@@ -393,7 +430,7 @@ Alat portable dengan dua board **DOIT ESP32 DevKit V1 (30 pin)** (controller dan
 
 Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.md`](airtracking-firmware/README.md).
 
-## Pemecahan masalah
+## Pemecahan Masalah
 
 | Gejala | Penyebab umum |
 |---|---|
@@ -408,6 +445,7 @@ Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.m
 | `ADS1115 tidak terdeteksi` | Rail 5V/LDO analog belum menyala, alamat I2C bukan 0x48, SDA/SCL tertukar. |
 | Jam alat tidak benar | Baterai CR2032 DS3231 habis; alat otomatis sinkron NTP bila ada WiFi. |
 | LCD kosong | Rail 5V mati, level shifter belum terpasang, atau alamat bukan 0x27/0x3F. |
+| Halaman login dashboard biru-putih menampilkan pesan server | Server Better Auth belum jalan atau `index.html` dibuka dari `file://`. Jalankan `npm start` di `dashboard-design/server/` lalu buka `http://localhost:3000`. |
 
 ## Keamanan
 
@@ -422,7 +460,7 @@ Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.m
 - Sandi WiFi mode AP dibuat otomatis unik per alat (10 karakter, disimpan di NVS, tampil di LCD/Serial). Semua endpoint POST di mode AP mewajibkan token sesi `X-Air-Token`; AP dibatasi 2 klien.
 - Halaman **API & integrasi** (`/admin/api`) hanya bisa dibuka admin dan menyediakan unduhan OpenAPI.
 
-## Status dan rencana pengembangan
+## Status dan Rencana Pengembangan
 
 - [x] Web publik, panel admin, API JSON, dan penerima data HTTP
 - [x] Firmware ESP32: baca sensor, mode AP, kalibrasi, kirim via HTTP, cadangan microSD (v1.1, belum diuji di hardware)
@@ -434,10 +472,12 @@ Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.m
 
 > Rentang normal awal hanyalah acuan; sesuaikan di `/admin/limits` dengan baku mutu yang dipakai.
 
-## Kredit
+## Lisensi & Kredit
 
-Struktur proyek terinspirasi dari AgriFlow/GreenFlow.
+MIT © AirTracking Project Contributors — lihat [`LICENSE`](LICENSE). Struktur proyek terinspirasi dari AgriFlow/GreenFlow.
 
-## Lisensi
+<div align="center">
 
-MIT © AirTracking Project Contributors — lihat [`LICENSE`](LICENSE).
+Dibuat untuk pemantauan kualitas air — **Laravel · ESP32 · dashboard biru-putih**.
+
+</div>
