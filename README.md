@@ -1,11 +1,12 @@
 # 💧 AirTracking
 
-Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** mengukur **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**, lalu mengirim datanya lewat HTTP ke server. Backend dan API dibuat dengan **Laravel**; antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step) dengan **login, peran, dan Settings** memakai **Better Auth** lewat server pendamping Node.js di `dashboard-design/server/`, sementara panel admin tetap berjalan di Laravel.
+Platform IoT pemantauan kualitas air berbasis **Laravel** dan **ESP32**: **pH, EC, TDS, DO (oksigen terlarut), suhu, serta kekeruhan**, lengkap dengan dashboard dan API. Alat portable berbasis **ESP32** mengukur parameter tersebut lalu mengirim datanya lewat HTTP ke server **Laravel**. Antarmuka publiknya memakai **desain ulang biru-putih** untuk **desktop web** dan **phone app** di folder [`dashboard-design/`](dashboard-design/) (aplikasi statis tanpa build step) dengan **login, peran, dan Settings** memakai **Better Auth** lewat server pendamping Node.js di `dashboard-design/server/`, sementara panel admin tetap berjalan di Laravel.
 
 ![PHP](https://img.shields.io/badge/PHP-8.4%2B-777BB4?logo=php&logoColor=white)
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
 ![ESP32](https://img.shields.io/badge/ESP32-Arduino-00979D?logo=arduino&logoColor=white)
 ![Database](https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-4479A1)
+![License](https://img.shields.io/badge/License-MIT-3DA639?logo=opensourceinitiative&logoColor=white)
 
 | Desktop web | Phone app |
 | --- | --- |
@@ -24,6 +25,8 @@ Sistem pemantauan kualitas air berbasis IoT. Alat portable berbasis **ESP32** me
 - [Pemecahan masalah](#pemecahan-masalah)
 - [Keamanan](#keamanan)
 - [Status dan rencana pengembangan](#status-dan-rencana-pengembangan)
+- [Kredit](#kredit)
+- [Lisensi](#lisensi)
 
 ## Fitur
 
@@ -80,7 +83,7 @@ Dashboard mendukung **login** dan **peran** memakai [Better Auth](https://www.be
 **Menjalankan (Node.js ≥ 22.13, diuji di Node 24):**
 
 ```bash
-cd dashboard-design/server
+cd dashboard-design/server    # dari root repo hasil clone
 npm install
 cp .env.example .env    # opsional; nilai bawaan cukup untuk pengembangan lokal
 npm start               # → http://localhost:3000
@@ -168,7 +171,7 @@ Halaman Laravel (Blade) tetap tersedia untuk operasional: `/` (dashboard publik)
 | Setup di alat (Mode AP) | `192.168.4.1` | Lewat WiFi alat | Status, pembacaan langsung, WiFi/server, dan kalibrasi |
 | Rentang normal | `/admin/limits` | Admin | Ubah baku mutu tiap parameter |
 
-Dashboard Laravel memakai data contoh bila server belum terhubung dan menampilkan penanda **"Data contoh, server belum terhubung"**. Detail halaman dijelaskan di [`docs/TAMPILAN.md`](docs/TAMPILAN.md).
+Dashboard Laravel membaca data langsung dari API publik (`/api/public/*`) di server yang sama; bila API tidak terjangkau, halaman menampilkan pesan gagal memuat data (tanpa data cadangan di browser). Detail halaman dijelaskan di [`docs/TAMPILAN.md`](docs/TAMPILAN.md).
 
 ### Halaman setup alat (Mode AP)
 
@@ -196,15 +199,19 @@ ESP32 sensor node ──UART──► ESP32 controller (RTC, microSD, LCD, WiFi)
 ## Struktur folder
 
 ```
-app/         controller, model, middleware, service (MeasurementIngestor, Quality)
-database/    migrasi dan seeder (rentang normal awal, data contoh)
-docs/        skema database, panduan tampilan
-dashboard-design/  desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/, server/ (Better Auth + Settings API), DESIGN.md
-public/      aset CSS dan JS dashboard
-resources/   tampilan (Blade), CSS, JS
-routes/      web.php, api.php
-tests/       tes otomatis
+airtracking/           aplikasi Laravel
+  app/                 controller, model, middleware, service (MeasurementIngestor, Quality)
+  database/            migrasi dan seeder (rentang normal awal, SampleSeeder opsional)
+  docs/                skema database (skema-database.md) dan OpenAPI (openapi.yaml)
+  public/              aset CSS dan JS dashboard Laravel
+  resources/           tampilan (Blade), CSS, JS
+  routes/              web.php, api.php
+  tests/               tes otomatis
 airtracking-firmware/  firmware ESP32: controller/ dan sensor_node/ (lihat airtracking-firmware/README.md)
+dashboard-design/      desain ulang statis (desktop web + phone app): index.html, assets/, screenshots/, server/ (Better Auth + Settings API), DESIGN.md
+docs/                  panduan tampilan (docs/TAMPILAN.md)
+LICENSE                lisensi MIT
+README.md
 ```
 
 ## Instalasi server (web)
@@ -218,9 +225,11 @@ airtracking-firmware/  firmware ESP32: controller/ dan sensor_node/ (lihat airtr
 
 ### Langkah cepat (lokal)
 
+Repo GitHub [`gathanega/airtracking`](https://github.com/gathanega/airtracking) berisi aplikasi Laravel di `airtracking/`, firmware di `airtracking-firmware/`, dan dashboard statis di `dashboard-design/`. Perintah PHP, Composer, dan Artisan di bawah dijalankan dari folder `airtracking/` (aplikasi Laravel).
+
 ```bash
-git clone https://github.com/<username>/airtracking.git
-cd airtracking
+git clone https://github.com/gathanega/airtracking.git
+cd airtracking/airtracking      # folder aplikasi Laravel di dalam repo
 
 composer install
 cp .env.example .env
@@ -277,7 +286,7 @@ Kartu alat di dashboard terisi setelah data masuk. Grafik riwayat muncul setelah
 ### Produksi (VPS Ubuntu)
 
 1. Pasang PHP 8.4, Composer, nginx (atau Apache), dan database.
-2. Arahkan root web server ke folder `public/`.
+2. Arahkan root web server ke folder `airtracking/public/`.
 3. **Pasang HTTPS** (alat mengirim credential lewat jaringan).
 4. Atur `.env` produksi (`APP_ENV=production`, `APP_DEBUG=false`, kredensial database), lalu:
 
@@ -307,13 +316,13 @@ WiFi, WebServer, DNSServer, HTTPClient, SD, dan Preferences sudah bawaan core ES
 
 ### 2. Atur `config.h`
 
-- Di `controller/config.h`: isi `ROOT_CA` dengan PEM root CA server untuk HTTPS produksi. Bila kosong, alat **menolak mengirim** (bawaan `ALLOW_INSECURE_TLS 0`); jangan set flag itu di produksi. Sandi WiFi mode AP kini dibuat otomatis per alat (lihat `airtracking-firmware/README.md`).
-- `protocol.h` harus sama di kedua folder sketch.
+- Di `airtracking-firmware/controller/config.h`: isi `ROOT_CA` dengan PEM root CA server untuk HTTPS produksi. Bila kosong, alat **menolak mengirim** (bawaan `ALLOW_INSECURE_TLS 0`); jangan set flag itu di produksi. Sandi WiFi mode AP kini dibuat otomatis per alat (lihat `airtracking-firmware/README.md`).
+- `protocol.h` harus sama di kedua folder sketch (`airtracking-firmware/controller/` dan `airtracking-firmware/sensor_node/`).
 - Sensor DO (fase 2): set `USE_DO 1` di **kedua** `config.h` setelah memeriksa parameter Modbus di datasheet.
 
 ### 3. Unggah
 
-Buka `controller/controller.ino` dan `sensor_node/sensor_node.ino` sebagai dua sketch terpisah, lalu unggah masing-masing ke ESP32-nya. Saat flashing lewat USB, **lepas catu eksternal ke pin 3V3**.
+Buka `airtracking-firmware/controller/controller.ino` dan `airtracking-firmware/sensor_node/sensor_node.ino` sebagai dua sketch terpisah, lalu unggah masing-masing ke ESP32-nya. Saat flashing lewat USB, **lepas catu eksternal ke pin 3V3**.
 
 ### 4. Setup alat di lapangan (mode AP)
 
@@ -428,3 +437,7 @@ Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.m
 ## Kredit
 
 Struktur proyek terinspirasi dari AgriFlow/GreenFlow.
+
+## Lisensi
+
+MIT © AirTracking Project Contributors — lihat [`LICENSE`](LICENSE).
