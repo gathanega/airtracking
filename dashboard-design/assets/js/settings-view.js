@@ -272,7 +272,7 @@
           '<span class="net-count" id="netCount">' + list.length + (list.length === 1 ? ' network' : ' networks') + '</span>' +
         '</div>' +
         '<div class="net-list" id="netList">' + (list.length ? list.map(netRow).join('') : '') + '</div>' +
-        '<div class="sheet-empty" id="netEmpty"' + (list.length ? ' hidden' : '') + '>No networks match that search.' + (canEdit() ? ' Try another term or add a new profile.' : '') + '</div>' +
+        '<div class="sheet-empty" id="netEmpty"' + (list.length ? ' hidden' : '') + '>' + U.emptyState('search', { compact: true, eyebrow: 'No results', title: 'No networks match that search.' + (canEdit() ? ' Try another term or add a new profile.' : ''), body: '' }) + '</div>' +
         '<div class="net-more-wrap"><button type="button" class="btn btn-ghost btn-sm" id="netMore" data-set-act="net-more"' + (list.length <= NET_LIMIT || (ui.netQuery || '').trim() ? ' hidden' : '') + '>' + (ui.netShowAll ? 'Show fewer' : 'Show all ' + list.length + ' networks') + '</button></div>' +
         '<p class="note">Saved per workspace. Passwords are only returned to admins and operators by the auth server; viewers always see them masked. For firmware that keeps a single SSID, use the top-priority network assigned to each station.</p>' +
       '</div>';
@@ -391,6 +391,7 @@
     '</article>';
   }
   function espTab() {
+    if (!canSecrets()) return '<div class="card es-wrap">' + U.emptyState('locked', { cls: 'is-card', eyebrow: 'No permission', title: 'Credentials are admin-only', body: 'Your role can read dashboards and settings, but ESP keys and firmware JSON stay hidden.', cta: '' }) + '</div>';
     var e = S.get().esp, stations = S.get().stations;
     return '<div class="esp-grid">' +
         '<div class="card">' +
@@ -498,16 +499,19 @@
     '</div>';
   }
   function accessTab() {
+    if (A.mode === 'server' && !A.can('access', 'manage')) {
+      return '<div class="card es-wrap">' + U.emptyState('locked', { cls: 'is-card', eyebrow: 'No permission', title: 'Admin access needed', body: 'Signed in as <b>' + esc(roleLabel()) + '</b>. Ask an admin if you need to manage users, roles or sessions.', cta: '' }) + '</div>';
+    }
     if (!S.canAccess()) return accessOffline();
     var me = A.user || {};
     var usersHTML;
     if (ui.usersLoading && !ui.users) {
       usersHTML = '<div class="user-skel"></div><div class="user-skel"></div><div class="user-skel"></div>';
     } else if (ui.usersError && !ui.users) {
-      usersHTML = callout('alert', 'Could not load users.', esc(ui.usersError) + ' <button type="button" class="link" data-set-act="user-refresh">Retry</button>', 'crit');
+      usersHTML = U.emptyState('error', { cls: 'is-card', eyebrow: 'Error', title: 'Could not load users', body: esc(ui.usersError), cta: 'Try again', act: 'users-retry' });
     } else {
       var list = ui.users || [];
-      usersHTML = list.length ? list.map(userRow).join('') : '<div class="sheet-empty">No users yet — create the first account on the right.</div>';
+      usersHTML = list.length ? list.map(userRow).join('') : U.emptyState('first', { cls: 'is-card', eyebrow: 'First use', title: 'No accounts yet', body: 'Create the first account with the form on the right. It will be able to sign in immediately.', cta: '' });
     }
     var roleHint = { admin: 'full control', operator: 'edit settings', viewer: 'read-only' };
     var roleOpts = A.ROLE_NAMES.map(function (r) { return '<option value="' + r + '"' + (r === 'viewer' ? ' selected' : '') + '>' + esc(A.ROLE_INFO[r].label) + ' — ' + roleHint[r] + '</option>'; }).join('');

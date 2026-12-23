@@ -43,6 +43,7 @@ AirTracking memantau **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**
 
 - **Dashboard grafis**: ringkasan alat, kartu parameter + sparkline, grafik tren 7/14/30 hari, dan riwayat pengukuran. Diperbarui otomatis tiap 15 detik.
 - **Desain ulang biru-putih**: shell **desktop web** dan **phone app** di [`dashboard-design/`](dashboard-design/) — lima rute utama + Settings, tema terang/gelap, peta Esri Kota Malang, ekspor CSV, dan data stasiun contoh yang disimulasikan di browser.
+- **Interaksi mikro**: tombol mendarat lalu memantul dengan riak dari ujung jari dan status *sibuk → centang*; toast promise (*loading → sukses / gagal*), skeleton dengan sapuan cahaya saat muat ulang, tarik-untuk-menyegarkan di HP dengan busur yang tumbuh mengikuti tarikan, bottom sheet peta dengan tiga titik snap (intip / setengah / penuh), login dengan label mengambang dan goyangan ramah saat salah, serta enam status antarmuka (*pertama kali*, *tanpa hasil*, *offline*, *galat*, *selesai*, *tanpa izin*) yang bisa dilihat sekaligus lewat **More → Interface states**.
 - **Login & peran (Better Auth)**: halaman masuk email + kata sandi, sesi 7 hari, dan tiga peran (**admin**, **operator**, **viewer**) yang ditegakkan di server; login selalu lewat server Better Auth tanpa sesi cadangan lokal.
 - **Settings**: perpustakaan profil WiFi untuk banyak network (prioritas, pencarian, show all), titik koordinat untuk peta live, kredensial ESP per stasiun (snippet firmware tanpa kunci), setup stasiun, dan manajemen pengguna (admin).
 - **Peta lokasi alat** (Leaflet + OpenStreetMap) dengan titik berwarna sesuai status.
@@ -52,7 +53,7 @@ AirTracking memantau **pH, EC, TDS, DO (oksigen terlarut), suhu, dan kekeruhan**
 - **Prediksi kualitas air** (`aman` / `waspada` / `tercemar`), saat ini berbasis aturan sederhana.
 - **Cadangan microSD** di alat: data tetap tersimpan saat WiFi/server putus dan dikirim pada siklus berikutnya.
 - **Mode AP** di alat: setup WiFi, identitas, dan kalibrasi lewat satu halaman web dari HP.
-- **Layar muat penuh** di halaman depan (preloader) dan **opsi tema terang/gelap** (toggle di header).
+- **Layar muat penuh** di halaman depan: logo tetes terisi cairan lalu gelombang naik membersihkan splash; plus **opsi tema terang/gelap** (toggle di header).
 - Credential alat disimpan sebagai hash dan tidak pernah ditampilkan oleh API publik.
 
 ## Mulai Cepat
@@ -111,9 +112,9 @@ Antarmuka Airtracking memakai gaya **biru-putih** yang sama di desktop dan HP: l
 
 ### Desktop web dan phone app
 
-- **Desktop web (≥ 1080 px):** sidebar 266 px (merek, navigasi lima tujuan, kartu jaringan, status sinkron) + topbar 68 px (judul, pencarian `/`, tema, muat ulang, **Export CSV**) + grid konten.
-- **Phone app (< 1080 px):** header lengket dengan merek dan lonceng notifikasi, deretan chip stasiun yang digeser, tab bar mengambang di bawah dengan indikator geser, bottom sheet untuk menu dan detail, serta peta penuh dengan kontrol kaca.
-- **Tema terang/gelap** tersimpan di browser (`localStorage`, kunci `at.theme`); `prefers-reduced-motion` mematikan semua animasi.
+- **Desktop web (≥ 1080 px):** sidebar 266 px (merek, navigasi lima tujuan, kartu jaringan, status sinkron) + topbar 68 px (judul, pencarian `/`, tema, muat ulang) + grid konten. **Export CSV** ada di kartu *Recent measurements*, tiap kartu *Stations* (`CSV`), dan sheet **More** di HP.
+- **Phone app (< 1080 px):** header lengket dengan merek dan lonceng notifikasi, deretan chip stasiun yang digeser, tab bar mengambang di bawah dengan pil indikator yang meluncur ke tab baru, bottom sheet untuk menu dan detail (geser ke bawah untuk menutup, memantul saat ditarik ke atas), tarik-untuk-menyegarkan di bagian atas halaman, serta peta penuh dengan kartu stasiun yang di-snap ke intip / setengah / penuh.
+- **Tema terang/gelap** tersimpan di browser (`localStorage`, kunci `at.theme`); `prefers-reduced-motion` mematikan semua animasi dan tetap menampilkan keadaan akhir setiap komponen.
 
 | Desktop — Overview | Phone — Overview |
 | --- | --- |
@@ -194,6 +195,24 @@ Perubahan Settings langsung disimpan ke `localStorage` (`at.settings.v1`) dan di
 | Phone — Insights | Phone — Map | Phone — Alerts | Phone — More |
 | --- | --- | --- | --- |
 | ![Phone Insights](dashboard-design/screenshots/phone-insights.png) | ![Phone Map](dashboard-design/screenshots/phone-map.png) | ![Phone Alerts](dashboard-design/screenshots/phone-alerts.png) | ![Phone More](dashboard-design/screenshots/phone-more-sheet.png) |
+
+### Interaksi mikro dan status antarmuka
+
+- **Tombol** mendarat ke dalam saat ditekan lalu memantul kembali, riak biru menyebar dari titik sentuh, dan tombol async berubah menjadi spinner lalu centang (`fxBtn`).
+- **Toast promise** (`toast.promise`) mengganti toast *loading* dengan *sukses* atau *galat* dan mengulang bilah progres; maksimal tiga toast bertumpuk di bawah (di atas tab bar pada HP).
+- **Muat ulang** (tombol atau tarik di HP) menampilkan kartu skeleton dengan sapuan cahaya, lalu view baru muncul dengan fade-in.
+- **Tarik-untuk-menyegarkan** di HP: busur cincin tumbuh mengikuti tarikan, berubah menjadi *Release to refresh* di 72 px, berputar selama memuat, lalu kembali dengan pegas.
+- **Bottom sheet peta** di HP memiliki tiga titik snap — intip (172 px), setengah (46 dvh, bawaan), penuh (82 dvh) — bisa diseret lewat pegangan/judul atau diketuk pegangan untuk berpindah.
+- **Login**: label mengambang, kartu bergoyang saat email/kata sandi salah dengan petunjuk yang meluncur keluar, lalu spinner → centang saat berhasil.
+- **Enam status antarmuka** memakai satu bahasa visual (`U.emptyState`) dan bisa dilihat sekaligus lewat **More → Interface states**.
+
+| Desktop — Muat ulang (skeleton + toast) | Desktop — Enam status antarmuka |
+| --- | --- |
+| ![Skeleton and toast](dashboard-design/screenshots/desktop-refresh-skeleton.png) | ![Interface states](dashboard-design/screenshots/desktop-states.png) |
+
+| Phone — Tarik untuk menyegarkan | Phone — Sheet peta (setengah) | Phone — Sheet peta (penuh) | Phone — Enam status |
+| --- | --- | --- | --- |
+| ![Pull to refresh](dashboard-design/screenshots/phone-pull-refresh.png) | ![Map sheet half](dashboard-design/screenshots/phone-map-sheet.png) | ![Map sheet full](dashboard-design/screenshots/phone-map-sheet-full.png) | ![Phone states](dashboard-design/screenshots/phone-states.png) |
 
 ### Arti warna status
 

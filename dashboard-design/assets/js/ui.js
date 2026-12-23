@@ -204,6 +204,28 @@
       }).join('') + '</div>';
   }
 
+  /* ---------- empty / system states (six shared cards) ---------- */
+  var ES = {
+    first: { icon: 'plus', eyebrow: 'First use', title: 'Start with your first station', body: 'Add an ESP32 station or load the sample network to watch readings arrive hour by hour.', cta: 'Add a station' },
+    search: { icon: 'search', eyebrow: 'No results', title: 'Nothing matches that search', body: 'Try a shorter station name, ID or parameter — or clear the search and start again.', cta: 'Clear search' },
+    offline: { icon: 'wifi', eyebrow: 'Offline', title: 'You are offline', body: 'Stations keep readings on their SD card and upload them on the next sync. The dashboard will reconnect by itself.', cta: 'Retry connection' },
+    error: { icon: 'alert', eyebrow: 'Error', title: 'Something went wrong', body: 'This panel could not be loaded. Your readings are safe — try once more.', cta: 'Try again' },
+    done: { icon: 'check', eyebrow: 'All done', title: 'All caught up', body: 'No alerts right now — every parameter sits inside its target range.', cta: 'View insights' },
+    locked: { icon: 'lock', eyebrow: 'No permission', title: 'Admin access needed', body: 'Your role can read dashboards and alerts, but this area is limited to admins.', cta: 'Back to overview' }
+  };
+  function emptyState(kind, opt) {
+    var m = ES[kind] || ES.done; opt = opt || {};
+    var compact = !!opt.compact;
+    var title = opt.title || m.title, body = opt.body == null ? m.body : opt.body;
+    var cta = opt.cta == null ? m.cta : opt.cta;
+    var act = opt.act || kind;
+    return '<div class="es es-' + kind + (compact ? ' is-compact' : '') + (opt.cls ? ' ' + opt.cls : '') + '" role="status">' +
+      '<span class="es-art" aria-hidden="true"><i class="es-halo"></i><i class="es-drop"></i><span class="es-glyph">' + ic(m.icon) + '</span></span>' +
+      '<div class="es-txt"><span class="es-eyebrow">' + esc(opt.eyebrow || m.eyebrow) + '</span><b class="es-title">' + title + '</b>' + (body ? '<p class="es-body">' + body + '</p>' : '') + '</div>' +
+      (cta && !compact ? '<button type="button" class="btn btn-primary btn-sm es-btn" data-es-act="' + esc(act) + '"><span class="btn-label">' + cta + '</span>' + ic('arrow-right') + '</button>' : '') +
+    '</div>';
+  }
+
   /* ---------- page heading ---------- */
   function pageHead(eyebrow, title, sub, side) {
     return '<div class="page-head"><div class="ph-main"><div class="eyebrow">' + eyebrow + '</div><h1>' + title + '</h1>' +
@@ -215,6 +237,6 @@
     statusPill: statusPill, gaugeHTML: gaugeHTML, sparkline: sparkline, bars24: bars24,
     buildTrend: buildTrend, pCardHTML: pCardHTML, alertItemHTML: alertItemHTML,
     insightHTML: insightHTML, consistencyHTML: consistencyHTML, stationChipsHTML: stationChipsHTML,
-    pageHead: pageHead
+    pageHead: pageHead, emptyState: emptyState
   };
 })();

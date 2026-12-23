@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/app.css">
   <script>
-    /* Pre-apply the saved theme and arm the wave-fill boot loader before first paint. */
+    /* Pre-apply the saved theme and arm the liquid-fill boot loader before first paint. */
     (function () {
       var d = document.documentElement, theme = 'light';
       try { var s = localStorage.getItem('at.theme'); if (s) theme = JSON.parse(s) === 'dark' ? 'dark' : 'light'; } catch (e) { }
@@ -28,38 +28,59 @@
 </head>
 <body data-view="overview">
 
-  <!-- ============ brand boot loader: wave-fill wordmark ============ -->
+  <!-- ============ brand boot loader: liquid-fill logo, washed away by a rising wave ============ -->
   <div class="boot" id="boot" role="status" aria-live="polite" aria-label="Loading Airtracking dashboard">
     <div class="boot-bg" aria-hidden="true">
       <span class="boot-orb boot-orb-a"></span>
       <span class="boot-orb boot-orb-b"></span>
-      <div class="boot-tide">
-        <svg class="boot-wave wv2" viewBox="0 0 2880 240" preserveAspectRatio="none"><path d="M0 120 C 120 92 180 92 240 120 S 360 148 480 120 S 600 92 720 120 S 840 148 960 120 S 1080 92 1200 120 S 1320 148 1440 120 S 1560 92 1680 120 S 1800 148 1920 120 S 2040 92 2160 120 S 2280 148 2400 120 S 2520 92 2640 120 S 2760 148 2880 120 L2880 240 L0 240 Z" fill="var(--boot-tide-2)"/></svg>
-        <svg class="boot-wave wv1" viewBox="0 0 2880 240" preserveAspectRatio="none"><path d="M0 96 C 120 64 180 64 240 96 S 360 128 480 96 S 600 64 720 96 S 840 128 960 96 S 1080 64 1200 96 S 1320 128 1440 96 S 1560 64 1680 96 S 1800 128 1920 96 S 2040 64 2160 96 S 2280 128 2400 96 S 2520 64 2640 96 S 2760 128 2880 96 L2880 240 L0 240 Z" fill="var(--boot-tide-1)"/></svg>
+    </div>
+    <div class="boot-stage">
+      <div class="boot-tile" aria-hidden="true">
+        <svg class="boot-mark" viewBox="0 0 72 72" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <clipPath id="bootDropClip">
+              <path d="M36 3C32.2 8.6 10 27.2 10 45a26 26 0 0 0 52 0C62 27.2 39.8 8.6 36 3Z"/>
+            </clipPath>
+            <linearGradient id="bootLiquid" x1="0" y1="3" x2="0" y2="71" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#FFFFFF"/>
+              <stop offset=".55" stop-color="#EAF7FF"/>
+              <stop offset="1" stop-color="#9DD8FF"/>
+            </linearGradient>
+          </defs>
+          <path class="boot-drop-ghost" d="M36 3C32.2 8.6 10 27.2 10 45a26 26 0 0 0 52 0C62 27.2 39.8 8.6 36 3Z"/>
+          <g clip-path="url(#bootDropClip)">
+            <path class="boot-liquid-back" id="bootBack" d=""/>
+            <path class="boot-liquid" id="bootFill" fill="url(#bootLiquid)" d=""/>
+            <g class="boot-bubbles">
+              <circle cx="25" cy="56" r="1.5"/>
+              <circle cx="45" cy="51" r="1.1"/>
+              <circle cx="33" cy="62" r="0.9"/>
+              <circle cx="48" cy="61" r="1.3"/>
+              <circle cx="22" cy="48" r="0.8"/>
+            </g>
+          </g>
+        </svg>
       </div>
-    </div>
-    <div class="boot-logo" aria-hidden="true"><svg viewBox="0 0 72 72"><use href="#i-logo"></use></svg></div>
-    <div class="boot-artwrap" id="bootArt" aria-hidden="true">
-      <svg class="boot-art" viewBox="0 0 560 200" preserveAspectRatio="xMidYMid meet">
-        <defs>
-          <clipPath id="bootClip">
-            <text class="boot-svgword" x="280" y="132" text-anchor="middle" textLength="480" lengthAdjust="spacingAndGlyphs">airtracking</text>
-          </clipPath>
-          <linearGradient id="bootLiquid" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" class="boot-stop-a"/>
-            <stop offset="1" class="boot-stop-b"/>
-          </linearGradient>
-        </defs>
-        <text class="boot-svgword boot-svgword-dim" x="280" y="132" text-anchor="middle" textLength="480" lengthAdjust="spacingAndGlyphs">airtracking</text>
-        <g clip-path="url(#bootClip)"><path id="bootWave" fill="url(#bootLiquid)" d="M0 200 L560 200 L560 200 L0 200 Z"/></g>
-      </svg>
-    </div>
-    <div class="boot-meta" id="bootMeta" aria-hidden="true">
-      <span class="boot-tagline">Water Quality Control</span>
-      <div class="boot-meter"><i class="boot-meter-fill" id="bootBar"></i></div>
-      <div class="boot-readout"><b class="boot-percent" id="bootPercent">0%</b></div>
+      <div class="boot-name" aria-hidden="true">airtracking</div>
+      <div class="boot-tagline" aria-hidden="true">Water Quality Control</div>
     </div>
   </div>
+  <svg class="boot-wash" id="bootWash" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="bootWashBackGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" class="boot-wash-stop-back" stop-opacity=".6"/>
+        <stop offset="1" class="boot-wash-stop-back" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="bootWashGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" class="boot-wash-stop-a"/>
+        <stop offset=".4" class="boot-wash-stop-b" stop-opacity=".8"/>
+        <stop offset="1" class="boot-wash-stop-b" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path class="boot-wash-back" id="bootWashBack" d=""/>
+    <path class="boot-wash-front" id="bootWashFront" d=""/>
+    <path class="boot-wash-foam" id="bootWashFoam" d=""/>
+  </svg>
 
   <!-- ============ icon sprite ============ -->
   <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute">
@@ -154,12 +175,19 @@
             <div><h2>Sign in</h2><p>Use your workspace account to continue.</p></div>
           </div>
           <form id="loginForm" novalidate>
-            <label class="field"><span>Email</span><input class="inp" id="loginEmail" name="email" type="email" autocomplete="username" inputmode="email" required placeholder="you@organisation.id" spellcheck="false"></label>
-            <label class="field"><span>Password</span>
-              <span class="field-pw"><input class="inp" id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Your password"><button type="button" class="field-eye" id="loginPwToggle" aria-label="Show password" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg></button></span>
-            </label>
-            <p class="login-error" id="loginError" role="alert" hidden></p>
-            <button type="submit" class="btn btn-primary btn-block login-submit" id="loginSubmit"><span class="btn-label">Sign in</span><svg class="ic" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+            <div class="ff">
+              <input class="ff-inp" id="loginEmail" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required placeholder=" ">
+              <label class="ff-label" for="loginEmail">Email address</label>
+              <svg class="ic ff-ic" aria-hidden="true"><use href="#i-user"></use></svg>
+            </div>
+            <div class="ff ff-pw">
+              <input class="ff-inp" id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder=" ">
+              <label class="ff-label" for="loginPassword">Password</label>
+              <svg class="ic ff-ic" aria-hidden="true"><use href="#i-lock"></use></svg>
+              <button type="button" class="field-eye" id="loginPwToggle" aria-label="Show password" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg></button>
+            </div>
+            <div class="login-hint-wrap"><p class="login-error" id="loginError" role="alert" hidden></p></div>
+            <button type="submit" class="btn btn-primary btn-block login-submit" id="loginSubmit"><span class="btn-label">Sign in</span><svg class="ic btn-go" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
           </form>
           <p class="login-foot"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><span>Sessions are signed HTTP-only cookies managed by Better Auth. Never share your password.</span></p>
         </div>
@@ -217,7 +245,6 @@
         <div class="tb-actions">
           <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle dark theme" title="Toggle theme"><svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg></button>
           <button type="button" class="icon-btn" id="refreshBtn" aria-label="Refresh dashboard" title="Refresh"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
-          <button type="button" class="btn btn-primary btn-sm" id="exportBtn"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg><span>Export CSV</span></button>
           <button type="button" class="avatar" id="accountBtn" data-action="account" aria-label="Account"><span id="accountInitials">AT</span></button>
         </div>
       </header>
@@ -242,7 +269,27 @@
   <div class="scrim" id="scrim"></div>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Menu"></div>
   <div class="tip" id="tip" role="tooltip"></div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toaster" id="toaster" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- ============ pull-to-refresh indicator (phone) ============ -->
+  <div class="ptr" id="ptr" aria-hidden="true">
+    <div class="ptr-ring">
+      <svg viewBox="0 0 44 44"><circle class="ptr-track" cx="22" cy="22" r="18"/><circle class="ptr-arc" id="ptrArc" cx="22" cy="22" r="18"/></svg>
+      <svg class="ic ptr-ic" aria-hidden="true"><use href="#i-refresh"></use></svg>
+    </div>
+    <span class="ptr-txt" id="ptrTxt">Pull to refresh</span>
+  </div>
+
+  <!-- ============ six interface states, all at a glance ============ -->
+  <div class="states" id="states" role="dialog" aria-modal="true" aria-labelledby="statesTitle" hidden>
+    <div class="states-panel">
+      <div class="states-head">
+        <div><span class="eyebrow">Interface states</span><h2 id="statesTitle">Six states, one glance</h2><p>First use, no results, offline, error, all done and no permission share one layout language.</p></div>
+        <button type="button" class="icon-btn" data-action="states-close" aria-label="Close interface states"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="states-grid" id="statesGrid"></div>
+    </div>
+  </div>
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/ui.js"></script>

@@ -41,6 +41,7 @@ at 1440 × 960 and phone app at 390 × 844, light and dark.
 | ![Desktop overview](screenshots/desktop-overview.png) | ![Phone overview](screenshots/phone-overview.png) |
 | `desktop-overview.png`, `desktop-insights.png`, `desktop-map.png`, `desktop-stations.png`, `desktop-alerts.png`, `desktop-overview-dark.png` | `phone-overview.png`, `phone-insights.png`, `phone-map.png`, `phone-alerts.png`, `phone-more-sheet.png`, `phone-overview-dark.png` |
 | `desktop-login.png`, `tablet-login.png`, `desktop-loader.png`, `desktop-loader-dark.png`, `desktop-settings-stations.png`, `desktop-settings-networks.png`, `desktop-settings-map.png`, `desktop-settings-esp.png`, `desktop-settings-access.png` | `phone-login.png`, `phone-loader.png`, `phone-settings-stations.png`, `phone-settings-networks.png`, `phone-settings-map.png`, `phone-settings-esp.png`, `phone-settings-access.png` |
+| `desktop-refresh-skeleton.png`, `desktop-states.png` (feedback layer: skeleton + promise toast, six interface states) | `phone-pull-refresh.png`, `phone-map-sheet.png`, `phone-map-sheet-full.png`, `phone-states.png` (feedback layer: pull-to-refresh, map snap sheet, states board) |
 
 ## Brand
 
@@ -151,31 +152,38 @@ trend range and map style, and `prefers-reduced-motion` support.
 
 ## Loading micro-interaction
 
-On a full page load the app plays a brand boot sequence (≈5.2 s): the blue
-logo tile fades in above the `airtracking` wordmark, then a liquid wave rises
-inside the clipped letters from bottom to top while the percentage counter and
-meter fill from 0 to 100%. At 3.5 s the word is fully white, the counter holds
-briefly, then the word zooms ~5× and fades as the loader fades out to reveal the
-dashboard or login screen.
+On a full page load the app plays a brand boot sequence (≈5.1 s): a blue app-icon
+tile carrying the Airtracking droplet mark fades in above the `airtracking`
+wordmark and “Water Quality Control” tagline. The droplet is an outlined vessel —
+liquid rises inside it from the bottom with a sloshing surface, foam bubbles and
+a white→aqua gradient until the logo is full. After a short hold, a blue wave
+sweeps up from the bottom of the screen, clearing the splash above its crest
+while the dashboard or login screen is revealed below it under the fading water.
 
-- **White and dark screens.** The canvas follows the theme: light mode uses a
-  white/ice background with brand-blue liquid (`#55A6FF` → `#2D8CFF`); dark mode
-  uses a midnight-navy background with white liquid. Both keep the same logo
-  tile, tagline and meter.
+- **Liquid-fill logo.** The droplet silhouette clips two wave layers (a white→aqua
+  fill and a lighter back wave) plus five rising bubbles; the tile, wordmark and
+  tagline use theme tokens. Light mode uses an ice-white canvas with the
+  brand-blue tile and white/aqua liquid; dark mode uses a midnight-navy canvas
+  with the same tile, an aqua wordmark and a bright blue wash wave.
+- **Wave clears the splash.** A single wave function drives the `#boot` clip
+  polygon, the wash crest body and the foam line, so the splash stays visible
+  above the crest while the app shows below it; the water gradient fades out
+  over 170 px. The crest exits above the viewport before the loader is removed.
 - **Timeline** — driven by `requestAnimationFrame` (elapsed time via
-  `Date.now()`): 0–0.4 s logo + wordmark fade in; 0.4–3.5 s wave fill + counter;
-  3.5–4.1 s hold; 4.1–5.25 s zoom and fade. When finished, `#boot` is removed
-  from the DOM and `html.booting` is cleared.
-- **No stale copy.** The loader carries no station-count or sync text, so it
-  stays valid as stations are added or removed. The login intro and station
-  count update from the live station list.
+  `Date.now()`): 0–0.42 s tile + wordmark enter; 0.42–3.4 s liquid fills the
+  droplet; 3.4–3.92 s full hold; 3.92–5.07 s wave wash. When finished, `#boot`
+  and `#bootWash` are removed from the DOM and `html.booting` is cleared.
+- **No stale copy.** The loader carries no counter, station-count or sync text,
+  so it stays valid as stations are added or removed. The login intro and
+  station count update from the live station list.
 - **Reduced motion.** With `prefers-reduced-motion: reduce` the loader shows the
-  fully filled word, logo and 100% statically for 1 s, then fades out briefly —
-  no wave sweep and no zoom.
+  fully filled logo, wordmark and tagline statically for 1 s, then fades out —
+  no liquid motion, bubbles, wave wash or scale.
 - **Skip and safety net.** A click, tap or key press after the first 0.45 s
-  skips straight to the app. A tiny inline `<head>` script adds `booting` before
-  first paint and arms a 6.8 s fallback timer that calls the same finish routine
-  if the main bundle fails to load.
+  skips straight to the app (ignored once the wave starts clearing). A tiny
+  inline `<head>` script adds `booting` before first paint and arms a 6.8 s
+  fallback timer that calls the same finish routine if the main bundle fails to
+  load.
 
 The markup is at the top of `index.html`, the styles sit under “BRAND BOOT
 LOADER” in `assets/css/app.css`, and the timeline lives in `initBoot` /
@@ -210,6 +218,45 @@ the old slot and glides from there. Without JavaScript or when a container is
 hidden, the button's own active style is the fallback. ARIA state
 (`aria-current`, `aria-selected`, `aria-pressed`) is kept in sync. The full
 spec, motion tokens and design check are in [`DESIGN.md`](DESIGN.md).
+
+## Feedback micro-interactions
+
+A second motion layer covers actions, waiting and empty states. Like the tab
+grammar it uses only `transform` / `opacity`, and under
+`prefers-reduced-motion: reduce` every end state still lands (ripple and sweep
+are hidden, sheets and cards jump instead of travelling).
+
+- **Buttons** — press sinks in (`scale .955`, 1 px down) and springs back on
+  release; a ripple wave grows from the pointer inside `.btn`, `.icon-btn`,
+  chips, tabs and sidebar rows. Async buttons go busy (inline spinner,
+  `.is-busy`) and finish on a drawn check (`.is-done`) via
+  `fxBtn(btn, 'busy' | 'done')`.
+- **Promise toasts** — `toast.promise(job, { loading, success, error })` swaps
+  the loading toast for a success or error toast and restarts the progress bar.
+  At most three stack in `#toaster` (bottom-centre on desktop, above the tab
+  bar on phones); errors carry `role="alert"`.
+- **Skeletons** — Refresh (button or pull) replaces the view with
+  `.view-skeleton` cards whose `.sk::after` blocks carry a light shimmer sweep,
+  then re-renders the view with a `.view.is-enter` fade-in.
+- **Pull-to-refresh (phone)** — a downward drag at the top of non-map views
+  pulls the page with the finger; the `#ptrArc` ring grows with the pull and
+  turns *Release to refresh* at 72 px, spins while refreshing, then springs
+  back.
+- **Bottom sheets (phone)** — a generic sheet follows the finger, rubber-bands
+  when dragged up and dismisses past 112 px or on a fast flick. The map's
+  station card is a snap sheet: **peek** (172 px) / **half** (46 dvh, default)
+  / **full** (82 dvh) — drag the grabber or header, or tap the grabber to
+  cycle through them.
+- **Login** — floating labels (`.ff`), a friendly card shake plus an error hint
+  that slides out on an invalid submit, and a spinner → check on the submit
+  button while the session is created.
+- **Interface states** — `U.emptyState(kind, opt)` renders six shared layouts:
+  `first` (no stations), `search` (no results), `offline`, `error`, `done`
+  (all caught up) and `locked` (no permission). **More → Interface states**
+  opens the six-card board at a glance on every screen size.
+- **Export CSV** — sits with the data it exports: the *Recent measurements*
+  card, each *Stations* card (`CSV`) and the phone More sheet. The desktop
+  topbar keeps search, theme, refresh and account only.
 
 ## Files
 

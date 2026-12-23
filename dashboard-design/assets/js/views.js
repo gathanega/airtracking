@@ -100,7 +100,7 @@
         '<article class="card ov-hero">' + heroHTML(dev, state) + '</article>' +
         '<div class="ov-alerts">' +
           '<div class="col-head"><h2 class="col-title">Active alerts</h2><button type="button" class="link" data-go="alerts">View all ' + ic('arrow-right') + '</button></div>' +
-          '<div class="alert-list">' + (alerts.length ? alerts.map(function (a) { return U.alertItemHTML(a, true); }).join('') : '<div class="empty">All clear — every parameter is inside its target range.</div>') + '</div>' +
+          '<div class="alert-list">' + (alerts.length ? alerts.map(function (a) { return U.alertItemHTML(a, true); }).join('') : U.emptyState('done', { compact: true, title: 'All clear', body: 'Every parameter is inside its target range.' })) + '</div>' +
         '</div>' +
         '<div class="p-row" role="group" aria-label="Live readings">' + K.map(function (k) { return U.pCardHTML(k, dev, state.param === k); }).join('') + '</div>' +
         '<article class="card trend-card" id="trendCard">' + trendHTML(dev, state) + '</article>' +
@@ -271,7 +271,7 @@
                 '</span>' +
                 '<span class="alert-go">View trend ' + ic('arrow-right') + '</span>' +
               '</button></article>';
-          }).join('') : '<div class="card empty tall">No alerts in this category — nice and steady.</div>') +
+          }).join('') : '<div class="card es-wrap">' + U.emptyState('done', { cls: 'is-card', title: 'All caught up', body: 'No alerts in this category — every reading is inside its target range.' }) + '</div>') +
         '</div>' +
         '<aside class="card ranges-card">' +
           '<div class="card-top"><div><span class="card-kicker">' + ic('sliders') + 'Reference</span><h2 class="card-title">Normal ranges</h2></div></div>' +
@@ -290,14 +290,23 @@
 
   /* ============ MAP ============ */
   function mapInfoHTML(dev) {
-    return '<div class="mi-head"><div><span class="eyebrow">Selected station</span><h3>' + esc(dev.name) + '</h3><div class="mi-sub">' + esc(dev.id) + ' · ' + esc(dev.loc) + ' · ' + esc(dev.kind) + '</div></div>' +
+    return '<div class="mi-grab" aria-hidden="true"><i></i></div>' +
+      '<div class="mi-scroll"><div class="mi-head"><div><span class="eyebrow">Selected station</span><h3>' + esc(dev.name) + '</h3><div class="mi-sub">' + esc(dev.id) + ' · ' + esc(dev.loc) + ' · ' + esc(dev.kind) + '</div></div>' +
         '<button type="button" class="mi-close" data-action="closeMapInfo" aria-label="Close station card">' + ic('close') + '</button></div>' +
       '<div class="mi-vals">' + K.map(function (k) {
         var s = dev.status[k];
         return '<div><span>' + esc(LIM[k].name) + '</span><b class="st-' + s + '">' + D.fmt(k, dev.last[k]) + '</b><small>' + esc(LIM[k].unit) + '</small></div>';
       }).join('') + '</div>' +
       '<div class="mi-foot"><span class="mi-sync">' + ic('clock') + esc(D.fmtAgo(dev.lastSeen)) + ' · ' + Math.round(dev.battery) + '% battery</span>' +
-        '<button type="button" class="btn btn-primary btn-sm" data-open-station="' + dev.id + '">Open station ' + ic('arrow-right') + '</button></div>';
+        '<button type="button" class="btn btn-primary btn-sm" data-open-station="' + dev.id + '">Open station ' + ic('arrow-right') + '</button></div>' +
+      '<div class="mi-extra">' +
+        '<div><span>Last sync</span><b>' + esc(D.fmtAgo(dev.lastSeen)) + '</b></div>' +
+        '<div><span>Firmware</span><b>fw ' + esc(dev.fw) + '</b></div>' +
+        '<div><span>Battery</span><b>' + Math.round(dev.battery) + '%</b></div>' +
+        '<div><span>Station ID</span><b>' + esc(dev.id) + '</b></div>' +
+        '<div class="span-all"><span>Coordinates</span><b class="mono">' + dev.lat.toFixed(4) + ', ' + dev.lng.toFixed(4) + '</b></div>' +
+        '<p class="mi-note">' + ic('info') + '<span>Drag between peek, half and full. Pin positions use approximate coordinates around Kota Malang.</span></p>' +
+      '</div></div>';
   }
 
   V.map = function (state) {
@@ -336,7 +345,7 @@
           '<button type="button" data-zoom="reset" class="ctrl-sep" aria-label="Reset view">' + ic('crosshair') + '</button>' +
         '</div>' +
         '<div class="map-legend"><span><i class="sn-dot sev-ok"></i>Normal</span><span><i class="sn-dot sev-warn"></i>Watch</span><span><i class="sn-dot sev-crit"></i>Out of range</span><em>' + esc(D.MAP.credit) + '</em></div>' +
-        '<div class="map-info card' + (state.mapOpen ? ' is-open' : '') + '" id="mapInfo">' + mapInfoHTML(sel) + '</div>' +
+        '<div class="map-info card snap-half' + (state.mapOpen ? ' is-open' : '') + '" id="mapInfo" data-snap="half">' + mapInfoHTML(sel) + '</div>' +
       '</div>' +
     '</section>';
   };

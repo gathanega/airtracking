@@ -6,7 +6,8 @@
   var D = window.AT_DATA, U = window.AT_UI, V = window.AT_VIEWS, K = D.K, LIM = D.LIM, ST = D.ST;
   var A = window.AT_AUTH, S = window.AT_SETTINGS, SU = window.AT_SETTINGS_UI;
   var root = document.getElementById('view'), mHead = document.getElementById('mHead'), mTabs = document.getElementById('mTabs');
-  var sheetEl = document.getElementById('sheet'), scrimEl = document.getElementById('scrim'), tipEl = document.getElementById('tip'), toastEl = document.getElementById('toast');
+  var sheetEl = document.getElementById('sheet'), scrimEl = document.getElementById('scrim'), tipEl = document.getElementById('tip');
+  var toasterEl = document.getElementById('toaster'), statesEl = document.getElementById('states');
   var searchIn = document.getElementById('searchInput'), searchPop = document.getElementById('searchPop'), searchBox = document.getElementById('searchBox');
   var TITLES = { overview: 'Overview', insights: 'Quality insights', map: 'Live map', devices: 'Stations', alerts: 'Alerts', settings: 'Settings' };
   var PIN_CLASSES = ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'];
@@ -67,7 +68,7 @@
     document.title = (TITLES[state.view] || 'Overview') + ' · Airtracking Water Quality Control';
     updateChrome();
     if (state.view === 'overview') bindTrend();
-    if (state.view === 'map') fitMap();
+    if (state.view === 'map') { fitMap(); var mi = document.getElementById('mapInfo'); if (mi) mi.dataset.snap = mapSnap; }
     if (state.view === 'settings' && SU) SU.afterRender();
     syncThumbs();
     updateUpdatedAgo();
@@ -201,19 +202,140 @@
     mountThumb(sheetEl.querySelector('.sheet-seg'), 'appearance', 'button.is-on');
   }
 
-  /* ================= toast & export ================= */
-  var toastT = null;
-  function toast(msg) {
-    toastEl.textContent = msg; toastEl.classList.add('is-on');
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2600);
+  /* ================= toasts — stacked promise toasts ================= */
+  var toastSeq = 0, toastIcons = { success: 'check', error: 'alert', info: 'info', blank: 'sparkle' };
+  function toast(msg, opts) {
+    opts = opts || {};
+    var type = opts.type || 'blank';
+    var el = document.createElement('div');
+    el.className = 'toast t-' + type;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.dataset.toastId = ++toastSeq;
+    el.innerHTML = '<span class="toast-ic" aria-hidden="true"></span><span class="toast-msg"></span><i class="toast-bar" aria-hidden="true"></i>';
+    var icEl = el.querySelector('.toast-ic'), msgEl = el.querySelector('.toast-msg'), barEl = el.querySelector('.toast-bar');
+    if (type === 'loading') { el.classList.add('is-loading'); icEl.innerHTML = '<i class="toast-spin"></i>'; }
+    else icEl.innerHTML = U.ic(toastIcons[type] || 'sparkle');
+    msgEl.textContent = msg;
+    toasterEl.appendChild(el);
+    void el.offsetWidth; el.classList.add('is-on');
+    while (toasterEl.children.length > 3) toasterEl.removeChild(toasterEl.firstChild);
+    var handle = { el: el, timer: null };
+    function dismiss() {
+      if (!el.parentNode) return;
+      clearTimeout(handle.timer); el.classList.remove('is-on'); el.classList.add('is-leaving');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+    }
+    function arm(duration) {
+      clearTimeout(handle.timer);
+      if (duration === 0) { barEl.style.display = 'none'; return; }
+      barEl.style.display = ''; barEl.style.animation = 'none'; void barEl.offsetWidth;
+      barEl.style.animation = 'toastBar ' + duration + 'ms linear forwards';
+      handle.timer = setTimeout(dismiss, duration);
+    }
+    handle.dismiss = dismiss;
+    handle.update = function (nextType, nextMsg, duration) {
+      type = nextType;
+      el.className = 'toast t-' + nextType + ' is-on is-pop';
+      el.setAttribute('role', nextType === 'error' ? 'alert' : 'status');
+      el.classList.toggle('is-loading', nextType === 'loading');
+      icEl.innerHTML = nextType === 'loading' ? '<i class="toast-spin"></i>' : U.ic(toastIcons[nextType] || 'sparkle');
+      msgEl.textContent = nextMsg;
+      arm(duration == null ? (nextType === 'error' ? 3600 : nextType === 'loading' ? 0 : 2400) : duration);
+    };
+    arm(opts.duration == null ? 2600 : opts.duration);
+    return handle;
+  }
+  toast.loading = function (msg, opts) { return toast(msg, Object.assign({ type: 'loading', duration: 0 }, opts || {})); };
+  toast.success = function (msg, opts) { return toast(msg, Object.assign({ type: 'success' }, opts || {})); };
+  toast.error = function (msg, opts) { return toast(msg, Object.assign({ type: 'error', duration: 3600 }, opts || {})); };
+  toast.promise = function (promise, msgs) {
+    msgs = msgs || {};
+    var h = toast.loading(msgs.loading || 'Working…');
+    return Promise.resolve(promise).then(function (val) {
+      var txt = typeof msgs.success === 'function' ? msgs.success(val) : (msgs.success || 'Done');
+      h.update('success', txt, 2400);
+      return val;
+    }, function (err) {
+      var txt = typeof msgs.error === 'function' ? msgs.error(err) : (msgs.error || 'Something went wrong');
+      h.update('error', txt, 3600);
+      throw err;
+    });
+  };
+
+  /* ================= buttons: press, ripple, busy → check ================= */
+  function fxBtn(btn, state, opts) {
+    if (!btn) return;
+    opts = opts || {};
+    var doneMs = opts.doneMs || 900;
+    if (state === 'busy') { btn.classList.remove('is-done'); btn.classList.add('is-busy'); btn.disabled = true; return; }
+    if (state === 'done') {
+      btn.classList.remove('is-busy'); btn.classList.add('is-done', 'is-pop'); btn.disabled = true;
+      setTimeout(function () {
+        btn.classList.remove('is-done', 'is-pop'); btn.disabled = !!opts.keepDisabled;
+        if (opts.restoreLabel && btn.querySelector('.btn-label')) btn.querySelector('.btn-label').textContent = opts.restoreLabel;
+      }, doneMs);
+      return;
+    }
+    btn.classList.remove('is-busy', 'is-done', 'is-pop'); btn.disabled = false;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (reduceMotion.matches) return;
+    var b = e.target.closest && e.target.closest('.btn, .icon-btn, .chip, .m-tab, .m-more, .fchip, .seg-btn, .ptab, .hero-tab, .side-item');
+    if (!b || b.disabled) return;
+    var r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2;
+    var s = document.createElement('span'); s.className = 'rip'; s.setAttribute('aria-hidden', 'true');
+    s.style.width = s.style.height = size + 'px';
+    s.style.left = (e.clientX - r.left - size / 2).toFixed(1) + 'px'; s.style.top = (e.clientY - r.top - size / 2).toFixed(1) + 'px';
+    b.appendChild(s);
+    s.addEventListener('animationend', function () { if (s.parentNode) s.parentNode.removeChild(s); });
+  });
+
+  /* ================= skeleton loading + refresh ================= */
+  function skeletonHTML() {
+    var cards = '';
+    for (var i = 0; i < 3; i++) {
+      cards += '<div class="sk-card"><div class="sk-row"><span class="sk sk-kicker"></span><span class="sk sk-pill"></span></div>' +
+        '<span class="sk sk-title" style="width:' + (46 + i * 9) + '%"></span>' +
+        '<div class="sk-blocks"><span class="sk sk-block"></span><span class="sk sk-block"></span><span class="sk sk-block"></span></div>' +
+        '<span class="sk sk-line"></span><span class="sk sk-line" style="width:' + (64 + i * 6) + '%"></span></div>';
+    }
+    return '<section class="view view-skeleton" aria-busy="true" aria-label="Loading dashboard content">' +
+      '<div class="sk-head"><span class="sk sk-kicker"></span><span class="sk sk-h1"></span><span class="sk sk-line" style="width:min(520px,82%)"></span></div>' +
+      '<div class="sk-grid">' + cards + '</div></section>';
+  }
+  function refreshDashboard(fromPull) {
+    var view = state.view, b = document.getElementById('refreshBtn');
+    state.updatedAt = Date.now();
+    root.innerHTML = skeletonHTML();
+    document.body.classList.add('is-refreshing');
+    if (b) fxBtn(b, 'busy');
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        render(); document.body.classList.remove('is-refreshing');
+        var v = root.querySelector('.view'); if (v) v.classList.add('is-enter');
+        if (b) fxBtn(b, 'done');
+        resolve(view);
+      }, fromPull ? 720 : 640);
+    });
   }
   function exportCsv(id) {
     var dev = D.deviceById(id) || D.deviceById(state.station);
-    var blob = new Blob(['\ufeff' + D.csv(dev.id)], { type: 'text/csv;charset=utf-8' });
-    var url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'airtracking-' + dev.id + '-30d.csv'; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-    toast('Exported ' + dev.id + ' · ' + D.history(dev.id).length + ' hourly readings');
+    var job = new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        try {
+          var blob = new Blob(['\ufeff' + D.csv(dev.id)], { type: 'text/csv;charset=utf-8' });
+          var url = URL.createObjectURL(blob), a = document.createElement('a');
+          a.href = url; a.download = 'airtracking-' + dev.id + '-30d.csv'; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+          resolve(dev);
+        } catch (e) { reject(e); }
+      }, 380);
+    });
+    toast.promise(job, {
+      loading: 'Preparing CSV for ' + dev.name + '…',
+      success: function (d) { return 'Exported ' + d.id + ' · ' + D.history(d.id).length + ' hourly readings'; },
+      error: 'Export failed — try again'
+    }).catch(function () { });
   }
 
   /* ================= trend hover ================= */
@@ -300,10 +422,10 @@
     });
     mountThumb(root.querySelector('.map-style'), 'mapstyle', 'button.is-on');
   }
-  function pinClick(id) { state.mapSel = id; state.mapOpen = true; render(); }
+  function pinClick(id) { state.mapSel = id; state.mapOpen = true; mapSnap = 'half'; render(); }
   function pickMapStation(id) {
     if (!D.deviceById(id)) return;
-    state.mapSel = id; state.station = id; state.mapOpen = true; state.mapZoom = defaultZoom(); savePref('station', id);
+    state.mapSel = id; state.station = id; state.mapOpen = true; mapSnap = 'half'; state.mapZoom = defaultZoom(); savePref('station', id);
     closeSheet(); if (state.view !== 'map') go('map'); else render();
   }
   function closeMapInfo() { state.mapOpen = false; render(); }
@@ -348,13 +470,14 @@
         '<button type="button" class="sheet-row" data-sheet-act="export"><span class="sr-ic">' + U.ic('download') + '</span><span class="sr-t">Export CSV</span><span class="sr-sub">' + U.esc(D.deviceById(state.station).name) + '</span>' + U.ic('chevron-right') + '</button>' +
         '<div class="sheet-row is-static"><span class="sr-ic">' + U.ic('sun') + '</span><span class="sr-t">Appearance</span><span class="sheet-seg" role="group" aria-label="Appearance"><button type="button" data-theme-set="light" aria-pressed="' + (state.theme === 'light') + '" class="' + (state.theme === 'light' ? 'is-on' : '') + '">Light</button><button type="button" data-theme-set="dark" aria-pressed="' + (state.theme === 'dark') + '" class="' + (state.theme === 'dark' ? 'is-on' : '') + '">Dark</button></span></div>' +
         '<a class="sheet-row" href="https://github.com/gathanega/airtracking" target="_blank" rel="noopener"><span class="sr-ic">' + U.ic('sparkle') + '</span><span class="sr-t">About Airtracking</span><span class="sr-sub">v0.3.1</span>' + U.ic('external') + '</a>' +
+        '<button type="button" class="sheet-row" data-action="states"><span class="sr-ic">' + U.ic('table') + '</span><span class="sr-t">Interface states</span><span class="sr-sub">6 at a glance</span>' + U.ic('chevron-right') + '</button>' +
       '</div>' +
       '<p class="sheet-note">Airtracking · Water Quality Control dashboard for the water-quality platform (Laravel 13 + ESP32). Readings here are simulated in your browser from the built-in sample stations — connect the <code>/api/public</code> endpoints to go live.</p>', 'sheet-more');
   }
   function stationRows(q) {
     q = (q || '').trim().toLowerCase();
     var rows = D.devices.filter(function (d) { return !q || (d.name + ' ' + d.id + ' ' + d.loc + ' ' + d.kind).toLowerCase().indexOf(q) >= 0; });
-    if (!rows.length) return '<div class="sheet-empty">No stations match that search.</div>';
+    if (!rows.length) return U.emptyState('search', { compact: true, cls: 'sp-es', eyebrow: 'No results', title: 'No stations match that search.', body: '' });
     return rows.map(function (d) {
       return '<button type="button" class="sheet-row st-pick' + (d.id === (state.mapSel || state.station) ? ' is-sel' : '') + '" data-pick-station="' + d.id + '">' +
         '<span class="sn-dot sev-' + d.worst + '"></span><span class="sr-t"><b>' + U.esc(d.name) + '</b><small>' + U.esc(d.id) + ' · ' + U.esc(d.loc) + ' · ' + U.esc(d.kind) + '</small></span>' +
@@ -382,6 +505,163 @@
     openSheet('<h3 class="sheet-title">' + map.t + '</h3><div class="sheet-body">' + map.b + '</div><button type="button" class="btn btn-primary btn-block" data-sheet-close>Got it</button>', 'sheet-info');
   }
 
+  /* ================= six interface states, all at a glance ================= */
+  var STATE_SCENES = [
+    ['first', 'No stations yet'], ['search', 'Search returns nothing'], ['offline', 'Server unreachable'],
+    ['error', 'Panel failed to load'], ['done', 'Nothing needs attention'], ['locked', 'Viewer opens an admin area']
+  ];
+  var statesTimer = null;
+  function openStates() {
+    if (!statesEl) return;
+    clearTimeout(statesTimer);
+    document.getElementById('statesGrid').innerHTML = STATE_SCENES.map(function (s, i) {
+      return '<div class="es-case"><span class="es-scene"><i>' + ('0' + (i + 1)).slice(-2) + '</i>' + s[1] + '</span>' + U.emptyState(s[0], { cls: 'is-card' }) + '</div>';
+    }).join('');
+    statesEl.hidden = false; document.body.classList.add('sheet-open');
+    void statesEl.offsetWidth; statesEl.classList.add('is-open');
+    setTimeout(function () { var c = statesEl.querySelector('[data-action="states-close"]'); if (c) try { c.focus({ preventScroll: true }); } catch (e) { } }, 80);
+  }
+  function closeStates() {
+    if (!statesEl || statesEl.hidden) return;
+    statesEl.classList.remove('is-open'); document.body.classList.remove('sheet-open');
+    clearTimeout(statesTimer); statesTimer = setTimeout(function () { statesEl.hidden = true; }, 240);
+  }
+
+  /* ================= phone sheets: swipe down to dismiss, rubber band up ================= */
+  (function wireSheetDrag() {
+    var dragging = false, pid = null, y0 = 0, dy = 0, t0 = 0;
+    sheetEl.addEventListener('pointerdown', function (e) {
+      if (!isMobile() || !sheetOpen || e.button > 0) return;
+      if (e.target.closest('button, a, input, select, textarea, label')) return;
+      dragging = true; pid = e.pointerId; y0 = e.clientY; dy = 0; t0 = Date.now();
+      sheetEl.classList.add('is-dragging');
+      try { sheetEl.setPointerCapture(pid); } catch (err) { }
+    });
+    sheetEl.addEventListener('pointermove', function (e) {
+      if (!dragging || e.pointerId !== pid) return;
+      dy = e.clientY - y0;
+      var y = dy >= 0 ? dy : -Math.pow(-dy, 0.74) * 2.4;      /* follows the finger down, rubber-bands up */
+      sheetEl.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
+    });
+    function end(e) {
+      if (!dragging || (e && e.pointerId !== pid)) return;
+      dragging = false; sheetEl.classList.remove('is-dragging'); sheetEl.style.transform = '';
+      var limit = Math.min(112, (sheetEl.offsetHeight || 400) * 0.24);
+      var fast = dy > 42 && Date.now() - t0 < 280;
+      if (dy > limit || fast) closeSheet();
+    }
+    sheetEl.addEventListener('pointerup', end); sheetEl.addEventListener('pointercancel', end);
+  })();
+
+  /* ================= map info sheet: peek / half / full snap points ================= */
+  var mapSnap = 'half';
+  (function wireMapSnap() {
+    var drag = null, suppressClick = 0;
+    function snaps() {
+      var h = window.innerHeight || 800;
+      return { peek: 172, half: Math.round(h * 0.46), full: Math.round(h * 0.82) };
+    }
+    root.addEventListener('pointerdown', function (e) {
+      if (!isMobile() || !state.mapOpen || e.button > 0) return;
+      var el = document.getElementById('mapInfo'); if (!el) return;
+      var handle = e.target.closest && e.target.closest('.mi-grab, .mi-head');
+      if (!handle || e.target.closest('button, a')) return;
+      var r = el.getBoundingClientRect(); if (!r.height) return;
+      drag = { el: el, id: e.pointerId, y0: e.clientY, h0: r.height, lastY: e.clientY, lastT: Date.now(), v: 0, moved: false };
+      el.style.height = r.height.toFixed(1) + 'px';
+      el.classList.add('is-dragging'); el.dataset.snap = 'drag';
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var lim = snaps(), now = Date.now(), dt = Math.max(1, now - drag.lastT);
+      drag.v = (e.clientY - drag.lastY) / dt; drag.lastY = e.clientY; drag.lastT = now;
+      if (Math.abs(e.clientY - drag.y0) > 4) drag.moved = true;
+      var nh = drag.h0 - (e.clientY - drag.y0);
+      nh = Math.max(lim.peek * 0.82, Math.min(lim.full * 1.02, nh));
+      drag.el.style.height = nh.toFixed(1) + 'px'; drag.el.style.transition = 'none';
+    });
+    function end(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var d = drag; drag = null; d.el.classList.remove('is-dragging'); d.el.style.transition = '';
+      if (d.moved) {
+        suppressClick = Date.now();
+        var lim = snaps(), cur = d.h0 - (d.lastY - d.y0) - Math.max(-140, Math.min(140, d.v * 140));
+        var names = ['peek', 'half', 'full'], best = 'half', bd = 1e9;
+        names.forEach(function (n) { var diff = Math.abs(lim[n] - cur); if (diff < bd) { bd = diff; best = n; } });
+        mapSnap = best; d.el.dataset.snap = best;
+      }
+      d.el.style.height = '';
+      if (!d.moved) d.el.dataset.snap = mapSnap;
+    }
+    root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+    root.addEventListener('click', function (e) {
+      var grab = e.target.closest && e.target.closest('.mi-grab'); if (!grab) return;
+      if (Date.now() - suppressClick < 260) return;
+      var el = document.getElementById('mapInfo'); if (!el) return;
+      var names = ['peek', 'half', 'full'], i = names.indexOf(mapSnap);
+      mapSnap = names[(i + 1) % names.length]; el.dataset.snap = mapSnap;
+    });
+  })();
+
+  /* ================= phone pull-to-refresh: the arc grows with your pull ================= */
+  (function wirePullRefresh() {
+    var ptrEl = document.getElementById('ptr'), ptrArc = document.getElementById('ptrArc'), ptrTxt = document.getElementById('ptrTxt');
+    if (!ptrEl || !ptrArc) return;
+    var ring = ptrEl.querySelector('.ptr-ring');
+    var ARC = 2 * Math.PI * 18, startY = null, dist = 0, active = false, busy = false, TRIG = 72, MAX = 112;
+    function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
+    ptrArc.style.strokeDasharray = ARC.toFixed(2); ptrArc.style.strokeDashoffset = ARC.toFixed(2);
+    function paint(d, refreshing) {
+      var p = clampN(d / TRIG, 0, 1), pull = Math.min(MAX, d);
+      document.documentElement.style.setProperty('--ptr-pull', pull.toFixed(1) + 'px');
+      ptrEl.style.transform = 'translate3d(-50%,' + (refreshing ? 0 : -54 + p * 54).toFixed(1) + 'px,0)';
+      ptrEl.style.opacity = refreshing ? '1' : String(Math.min(1, 0.25 + p * 0.75));
+      ptrArc.style.strokeDashoffset = (ARC * (1 - (refreshing ? 0.78 : p * 0.78))).toFixed(2);
+      if (refreshing) ring.style.transform = ''; else ring.style.transform = 'rotate(' + (d * 2.6).toFixed(0) + 'deg)';
+      ptrEl.classList.toggle('is-ready', p >= 1 && !refreshing);
+      ptrTxt.textContent = refreshing ? 'Refreshing…' : p >= 1 ? 'Release to refresh' : 'Pull to refresh';
+    }
+    function reset() {
+      document.body.classList.remove('is-pulling', 'is-refreshing');
+      document.documentElement.style.setProperty('--ptr-pull', '0px');
+      ptrEl.classList.remove('is-on', 'is-ready', 'is-spinning');
+      ptrEl.style.opacity = '0'; ptrEl.style.transform = 'translate3d(-50%,-54px,0)';
+      ring.style.transform = ''; ptrArc.style.strokeDashoffset = ARC.toFixed(2);
+      startY = null; dist = 0; active = false;
+    }
+    function start() {
+      busy = true; document.body.classList.remove('is-pulling'); document.body.classList.add('is-refreshing');
+      ptrEl.classList.add('is-on', 'is-spinning');
+      document.documentElement.style.setProperty('--ptr-pull', '58px');
+      paint(TRIG, true);
+      toast.promise(refreshDashboard(true), { loading: 'Refreshing dashboard…', success: 'Dashboard refreshed', error: 'Refresh failed — pull to try again' })
+        .catch(function () { }).then(function () { busy = false; reset(); });
+    }
+    document.addEventListener('touchstart', function (e) {
+      if (!isMobile() || busy || e.touches.length !== 1 || window.scrollY > 0 || document.body.dataset.auth !== 'signedin') { startY = null; return; }
+      if (sheetOpen || (statesEl && !statesEl.hidden) || state.view === 'map') { startY = null; return; }
+      startY = e.touches[0].clientY; dist = 0; active = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (startY == null || busy) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy <= 0) { if (!active) startY = null; return; }
+      if (window.scrollY > 0 || e.touches.length !== 1) { if (!active) startY = null; return; }
+      if (!active) { active = true; document.body.classList.add('is-pulling'); ptrEl.classList.add('is-on'); }
+      if (e.cancelable) e.preventDefault();
+      dist = Math.min(MAX * 1.4, dy * 0.56 + dy * dy * 0.0009);
+      paint(dist, false);
+    }, { passive: false });
+    function endTouch() {
+      if (startY == null || busy) return;
+      startY = null;
+      if (active && dist >= TRIG) start(); else reset();
+    }
+    document.addEventListener('touchend', endTouch, { passive: true });
+    document.addEventListener('touchcancel', endTouch, { passive: true });
+  })();
+
   /* ================= search (desktop) ================= */
   function renderSearch(q) {
     q = (q || '').trim().toLowerCase(); var items = [];
@@ -389,7 +669,7 @@
     K.forEach(function (k) { var l = LIM[k]; if (!q || (l.name + ' ' + l.full + ' ' + l.unit).toLowerCase().indexOf(q) >= 0) items.push({ type: 'param', id: k, label: l.full, sub: 'Parameter · target ' + D.rangeText(k) }); });
     searchPop.innerHTML = items.length ? items.slice(0, 8).map(function (it) {
       return '<button type="button" class="sp-item" data-sp-type="' + it.type + '" data-sp-id="' + it.id + '"><span class="sp-dot' + (it.sev ? ' sev-' + it.sev : '') + '"></span><span class="sp-txt"><b>' + U.esc(it.label) + '</b><small>' + U.esc(it.sub) + '</small></span></button>';
-    }).join('') : '<div class="sp-empty">No stations or parameters match “' + U.esc(q) + '”</div>';
+    }).join('') : U.emptyState('search', { compact: true, cls: 'sp-es', title: 'No stations or parameters match "' + U.esc(q) + '"', body: '' });
     searchPop.hidden = false;
   }
   searchIn.addEventListener('focus', function () { renderSearch(searchIn.value); });
@@ -408,6 +688,19 @@
     if (!searchBox.contains(e.target)) searchPop.hidden = true;
     var el;
     if (e.target === scrimEl) { closeSheet(); return; }
+    if (statesEl && e.target === statesEl) { closeStates(); return; }
+    if ((el = e.target.closest('[data-action="states-close"]'))) { e.preventDefault(); closeStates(); return; }
+    if ((el = e.target.closest('[data-es-act]'))) {
+      e.preventDefault(); var act = el.dataset.esAct;
+      if (statesEl && !statesEl.hidden) closeStates();
+      if (act === 'first') go('settings');
+      else if (act === 'done') go('insights');
+      else if (act === 'locked') go('overview');
+      else if (act === 'users-retry') { if (SU && SU.loadUsers) SU.loadUsers(true); }
+      else if (act === 'offline' || act === 'error') toast.promise(refreshDashboard(false), { loading: 'Trying again…', success: 'Back in sync', error: 'Still unreachable — try again' }).catch(function () { });
+      else if (act === 'search' && !isMobile() && searchIn) { searchIn.focus(); searchIn.select(); }
+      return;
+    }
     if (SU && SU.click(e)) return;
     if ((el = e.target.closest('[data-signout]'))) { e.preventDefault(); closeSheet(true); A.signOut(); return; }
     if ((el = e.target.closest('[data-sheet-close]'))) { e.preventDefault(); closeSheet(); return; }
@@ -435,6 +728,7 @@
     if ((el = e.target.closest('[data-action]'))) {
       var a = el.dataset.action; e.preventDefault();
       if (a === 'more') openMoreSheet();
+      else if (a === 'states') { closeSheet(true); openStates(); }
       else if (a === 'account') openAccountSheet();
       else if (a === 'info') openInfoSheet(el.dataset.info);
       else if (a === 'export') exportCsv(state.station);
@@ -447,23 +741,21 @@
 
   function runPrediction(btn) {
     if (btn.disabled) return;
-    btn.disabled = true; btn.classList.add('is-busy');
+    fxBtn(btn, 'busy');
     var card = btn.closest('.in-outlook');
     if (card) { card.classList.remove('is-done'); void card.offsetWidth; }
     predT = setTimeout(function () {
       if (card) card.classList.add('is-done');
-      btn.disabled = false; btn.classList.remove('is-busy');
-      var now = new Date(); toast('Outlook refreshed for ' + D.deviceById(state.station).name + ' · ' + now.toTimeString().slice(0, 5));
+      fxBtn(btn, 'done', { doneMs: 1100 });
+      var now = new Date(); toast.success('Outlook refreshed for ' + D.deviceById(state.station).name + ' · ' + now.toTimeString().slice(0, 5));
     }, 650);
   }
 
   /* ================= static chrome bindings ================= */
   document.getElementById('refreshBtn').addEventListener('click', function () {
-    var b = this; b.classList.add('is-spinning'); state.updatedAt = Date.now(); render(); toast('Dashboard refreshed');
-    setTimeout(function () { b.classList.remove('is-spinning'); }, 700);
+    toast.promise(refreshDashboard(false), { loading: 'Refreshing dashboard…', success: 'Dashboard refreshed', error: 'Refresh failed — try again' }).catch(function () { });
   });
   document.getElementById('themeToggle').addEventListener('click', function () { setTheme(state.theme === 'dark' ? 'light' : 'dark'); });
-  document.getElementById('exportBtn').addEventListener('click', function () { exportCsv(state.station); });
   document.getElementById('moreBtn').addEventListener('click', function () { if (state.view === 'devices') bump(this); openMoreSheet(); });
   window.addEventListener('keydown', function (e) {
     if (e.key === '/' && !sheetOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -472,6 +764,7 @@
       return;
     }
     if (e.key !== 'Escape') return;
+    if (statesEl && !statesEl.hidden) { closeStates(); return; }
     if (sheetOpen) { closeSheet(); return; }
     if (state.view === 'map' && state.mapOpen && isMobile()) closeMapInfo();
   });
@@ -493,6 +786,8 @@
     if (bootCleanup) { bootCleanup(); bootCleanup = null; }
     if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
     bootEl = null;
+    var wash = document.getElementById('bootWash');
+    if (wash && wash.parentNode) wash.parentNode.removeChild(wash);
     html.classList.remove('booting');
   }
   function initBoot() {
@@ -502,25 +797,53 @@
     var info = window.__boot || { t0: Date.now(), reduce: false };
     info.finish = finishBoot;
     var reduce = !!info.reduce;
-    var logo = bootEl.querySelector('.boot-logo');
-    var wave = document.getElementById('bootWave'), art = document.getElementById('bootArt'),
-        meta = document.getElementById('bootMeta'), pct = document.getElementById('bootPercent'),
-        bar = document.getElementById('bootBar');
+    var fill = document.getElementById('bootFill'), back = document.getElementById('bootBack'),
+        bubbles = bootEl.querySelector('.boot-bubbles');
+    var wash = document.getElementById('bootWash'),
+        washFront = document.getElementById('bootWashFront'),
+        washBack = document.getElementById('bootWashBack'),
+        washFoam = document.getElementById('bootWashFoam');
     if (reduce) bootEl.classList.add('is-reduce');
-    /* Timeline: 0–0.4s show word · 0.4–3.5s wave fill + counter · hold to 4.1s · zoom out to 5.25s */
-    var T = { show: 400, fillEnd: 3500, holdEnd: 4100, end: 5250 };
-    var t0 = info.t0, raf = 0, done = false, zoom = false, metaIn = false, metaOff = false, leaveTimer = null;
+    /* Timeline: 0–0.42 s reveal · 0.42–3.4 s liquid fills the logo · hold to 3.92 s · 3.92–5.07 s wave clears the splash */
+    var T = { show: 420, fillEnd: 3400, holdEnd: 3920, end: 5070 };
+    var BAND = 170;                                  // wash body height below its crest
+    var t0 = info.t0, raf = 0, done = false, wipe = false, shown = false, leaveTimer = null;
     function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-    function drawWave(p, time) {
-      var level = 168 - p * 132;              // below descender → above cap height
-      var amp = 12 * Math.sin(Math.PI * p);   // calm at start and end
-      var d = 'M0 200 L0 ' + level.toFixed(2);
-      for (var x = 0; x <= 560; x += 8) {
-        var y = level + amp * Math.sin(x / 45 + time / 220) + amp * 0.4 * Math.sin(x / 23 - time / 160);
+    function smooth(v) { v = clamp01(v); return v * v * (3 - 2 * v); }
+    /* Liquid inside the droplet (SVG viewBox 0 0 72 72, drop spans y 3–71). */
+    function wavePath(level, amp, time, phase, sp, bottom) {
+      var d = 'M7 ' + bottom + ' L7 ' + level.toFixed(2);
+      for (var x = 9; x <= 65; x += 2) {
+        var y = level + amp * Math.sin(x * 0.27 + time * 0.0024 * sp + phase) + amp * 0.36 * Math.sin(x * 0.56 - time * 0.0017 * sp + phase * 1.6 + 1.2);
         d += ' L' + x + ' ' + y.toFixed(2);
       }
-      d += ' L560 200 Z';
-      if (wave) wave.setAttribute('d', d);
+      return d + ' L65 ' + bottom + ' Z';
+    }
+    function drawLiquid(p, time) {
+      if (!fill) return;
+      var level = 73 - p * 70.5;                     // bottom of the drop → above its tip
+      var amp = 2.5 * Math.sin(Math.PI * clamp01(p * 0.94 + 0.02));
+      fill.setAttribute('d', wavePath(level, amp, time, 0, 1, 76));
+      if (back) back.setAttribute('d', wavePath(level, amp * 0.85, time, 2.1, -0.75, 76));
+      if (bubbles) bubbles.classList.toggle('is-on', p > 0.4);
+    }
+    /* Rising wash wave in screen pixels: the same function drives the #boot clip edge, crest and foam. */
+    function washY(x, lineY, time, amp, k1, k2, ph, sp) {
+      var t = time * 0.001;
+      return lineY + amp * Math.sin(x * k1 + t * 2.05 * sp + ph) + amp * 0.42 * Math.sin(x * k2 - t * 1.55 * sp + ph * 1.6 + 0.9);
+    }
+    function washBody(lineY, time, w, amp, k1, k2, ph, sp) {
+      var bottom = lineY + BAND, d = 'M-24 ' + bottom.toFixed(1) + ' L-24 ' + washY(-24, lineY, time, amp, k1, k2, ph, sp).toFixed(2);
+      for (var x = -6; x <= w + 24; x += 18) d += ' L' + x.toFixed(1) + ' ' + washY(x, lineY, time, amp, k1, k2, ph, sp).toFixed(2);
+      return d + ' L' + (w + 24).toFixed(1) + ' ' + bottom.toFixed(1) + ' Z';
+    }
+    function washEdge(lineY, time, w) {
+      var d = '';
+      for (var i = 0; i <= 40; i++) {
+        var x = w * i / 40;
+        d += (i ? ' L' : 'M') + x.toFixed(1) + ' ' + washY(x, lineY, time, 12, 0.028, 0.071, 0, 1).toFixed(2);
+      }
+      return d;
     }
     function cleanup() {
       done = true;
@@ -531,16 +854,12 @@
     bootCleanup = cleanup;
     function onKey(e) { if (e && !e.metaKey && !e.ctrlKey && !e.altKey) skip(); }
     function skip() {
-      if (Date.now() - t0 < 450) return;
+      if (wipe || Date.now() - t0 < 450) return;
       finishBoot();
     }
     if (reduce) {
-      /* Reduced motion: no wave sweep, no zoom — just a short static hold and fade. */
-      drawWave(1, 0);
-      if (logo) logo.style.opacity = '1';
-      if (art) art.style.opacity = '1';
-      if (pct) pct.textContent = '100%';
-      if (bar) bar.style.transform = 'scaleX(1)';
+      /* Reduced motion: static full logo + wordmark, no liquid motion, no wave wash. */
+      drawLiquid(1, 0);
       bootEl.addEventListener('pointerdown', finishBoot);
       leaveTimer = window.setTimeout(function () {
         if (done || !bootEl) return;
@@ -552,31 +871,33 @@
     function tick() {
       if (done) return;
       var dt = Math.max(0, Date.now() - t0);
-      var p = clamp01((dt - T.show) / (T.fillEnd - T.show));
-      drawWave(p, dt);
-      if (logo) logo.style.opacity = clamp01(dt / T.show).toFixed(3);
-      if (art) art.style.opacity = clamp01(dt / T.show).toFixed(3);
-      if (dt >= T.show && !metaIn) { metaIn = true; if (meta) meta.classList.add('is-in'); }
-      if (pct) pct.textContent = Math.round(p * 100) + '%';
-      if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
-      if (dt >= T.fillEnd && !metaOff) {
-        metaOff = true;
-        if (meta) { meta.classList.remove('is-in'); meta.classList.add('is-hidden'); }
-      }
+      if (!shown) { shown = true; bootEl.classList.add('is-in'); }
+      var pf = clamp01((dt - T.show) / (T.fillEnd - T.show));
+      drawLiquid(smooth(pf), dt);
       if (dt >= T.holdEnd) {
-        if (!zoom) { zoom = true; if (meta) meta.style.display = 'none'; if (logo) logo.style.display = 'none'; }
-        var z = clamp01((dt - T.holdEnd) / (T.end - T.holdEnd));
-        var ease = Math.pow(z, 3.4);                     // ease-in, matches cubic-bezier(.7, 0, .84, 0)
-        if (art) {
-          art.style.transform = 'scale(' + (1 + 4 * ease).toFixed(4) + ')';
-          art.style.opacity = (1 - Math.pow(z, 1.5)).toFixed(3);
+        var w = window.innerWidth || html.clientWidth || 1440, h = window.innerHeight || html.clientHeight || 900;
+        if (!wipe) {
+          wipe = true;
+          if (wash) { wash.setAttribute('viewBox', '0 0 ' + w + ' ' + h); wash.setAttribute('width', w); wash.setAttribute('height', h); }
         }
-        bootEl.style.opacity = (z < 0.55 ? 1 : 1 - (z - 0.55) / 0.45).toFixed(3);
+        var z = clamp01((dt - T.holdEnd) / (T.end - T.holdEnd));
+        var lineY = (h + 24) - (h + 24 + BAND + 22) * smooth(z);     // enters at the bottom, exits above the top
+        /* The splash stays visible above the wave line; below it the crest reveals the app under water. */
+        var poly = 'polygon(0px 0px, ' + w + 'px 0px';
+        for (var i = 40; i >= 0; i--) {
+          var x = w * i / 40;
+          poly += ', ' + x.toFixed(1) + 'px ' + washY(x, lineY, dt, 12, 0.028, 0.071, 0, 1).toFixed(2) + 'px';
+        }
+        bootEl.style.clipPath = poly + ')';
+        bootEl.style.webkitClipPath = poly + ')';
+        if (washFront) washFront.setAttribute('d', washBody(lineY, dt, w, 12, 0.028, 0.071, 0, 1));
+        if (washBack) washBack.setAttribute('d', washBody(lineY, dt, w, 9, 0.036, 0.085, 2.4, -0.82));
+        if (washFoam) washFoam.setAttribute('d', washEdge(lineY, dt, w));
+        if (z >= 1) { finishBoot(); return; }
       }
-      if (dt >= T.end) { finishBoot(); return; }
       raf = requestAnimationFrame(tick);
     }
-    /* Click, tap or press any key after the first beat to skip the intro. */
+    /* Click, tap or press any key after the first beat to skip the intro (not once the wave is clearing). */
     window.addEventListener('keydown', onKey);
     bootEl.addEventListener('pointerdown', skip);
     raf = requestAnimationFrame(tick);
@@ -624,7 +945,7 @@
     setInterval(updateUpdatedAgo, 20000);
     S.hydrate();
   }
-  window.AT_APP = { start: start, refresh: render, toast: toast, syncThumbs: syncThumbs, view: function () { return state.view; }, stationRemoved: stationRemoved };
+  window.AT_APP = { start: start, refresh: render, toast: toast, syncThumbs: syncThumbs, view: function () { return state.view; }, stationRemoved: stationRemoved, states: openStates };
 
   function init() {
     document.documentElement.setAttribute('data-theme', state.theme);
@@ -642,3 +963,4 @@
   }
   init();
 })();
+

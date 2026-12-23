@@ -98,8 +98,8 @@ overlays, pin chips and the brand gradient stops).
 
 | Breakpoint | Shell |
 | --- | --- |
-| **≥ 1080 px** | Fixed 266 px sidebar (236 px between 1080 and 1180 px; brand, workspace nav, network card, sync footer) + 68 px topbar (title, search, theme, refresh, Export CSV, brand-mark menu button) + scrolling content grid. |
-| **< 1080 px** | Phone shell: sticky glass header (`m-head`), page content, fixed floating bottom tab bar (`m-tabs`), bottom sheets (`sheet`) with scrim, dark-glass map chrome. |
+| **≥ 1080 px** | Fixed 266 px sidebar (236 px between 1080 and 1180 px; brand, workspace nav, network card, sync footer) + 68 px topbar (title, search, theme, refresh, account avatar; Export CSV lives inside views) + scrolling content grid. |
+| **< 1080 px** | Phone shell: sticky glass header (`m-head`), page content, fixed floating bottom tab bar (`m-tabs`) with a gliding thumb, bottom sheets (`sheet`) with scrim and swipe-down, dark-glass map chrome with a peek / half / full station sheet, pull-to-refresh at scroll top. |
 
 ### Phone patterns (from the smart-home reference)
 
@@ -230,6 +230,27 @@ is pre-rendered in `index.html` as `.m-thumb`; all other containers get a
 - Only compositor properties are animated (`transform`, `opacity`); the sheen
   animates a pseudo-element's transform. Layout is never animated.
 
+### Feedback layer (actions, waiting, empty states)
+
+A second feedback group uses the same tokens and the same reduced-motion exit:
+
+| Pattern | Markup / class | Motion |
+| --- | --- | --- |
+| Ripple + press | `.rip` span injected on `pointerdown` into any button-like host | wave `rip` 620 ms from the fingertip (`scale 0 → 1`, fading); hosts sink with `:active` |
+| Busy → check | `.btn.is-busy` / `.is-done`, `.icon-btn.*`, `fxBtn()` | inline ring spinner `spin` on `::after`, label/icons hidden, then a drawn tick `checkPop` + `btnDonePop` |
+| Promise toast | `.toast.t-{loading,success,error,info}` inside `#toaster` | loading ring becomes check / cross, `toastBar` progress restarts, max 3 stacked (bottom-centre, above the tab bar on phones) |
+| Refresh skeleton | `.view-skeleton` + `.sk` blocks | light sweep `skShimmer` (1.2 s) on every block, then `.view.is-enter` fades the re-rendered view in |
+| Pull-to-refresh | `#ptr`, `#ptrArc`, `--ptr-pull` on `<html>` | arc grows with the pull, *Release to refresh* at 72 px, spins while the skeleton is up, springs back after |
+| Snap sheet (map) | `#mapInfo[data-snap="peek|half|full"]`, `.mi-grab`, `.mi-extra` | drag the grabber/header to snap to nearest of 172 px / 46 dvh / 82 dvh (velocity-aware, rubber-banded); tap the grabber to cycle peek → half → full |
+| Generic sheet | `.sheet.is-dragging`, `.sheet-grip` | follows the finger down, rubber-bands when pushed up, dismisses past 112 px or on a fast flick |
+| Login feedback | `.login-card.is-shaking`, `.login-hint-wrap.is-on`, `.ff` | card nudge, hint slides out (`grid-template-rows 0fr → 1fr`), floating labels, spinner → check on submit |
+| Empty states | `.es.es-{first,search,offline,error,done,locked}`, `U.emptyState()` | tinted tile with halo + droplet, eyebrow, title, body and optional action; compact inline variant |
+
+Under reduced motion the ripple and shimmer are not rendered, spinners and
+checks stay in their static end state, and sheets/cards jump instead of
+travelling. All six empty states are visible at once via **More → Interface
+states**.
+
 ---
 
 ## 5. Map and imagery
@@ -250,27 +271,34 @@ Required attribution, always visible on the map:
 ## 6. Login gate and Settings workspace
 
 **Boot loader (white / dark screens).** Before the app paints, a full-viewport
-overlay shows the blue logo tile fading in above the `airtracking` wordmark:
-logo + wordmark fade in 0–0.4 s, a liquid wave clipped inside the letters rises
-bottom→top with the 0→100% counter and meter fill over 0.4–3.5 s, the fully
-filled word holds to 4.1 s, then zooms ~5× (`ease-in`) and fades out while the
-overlay fades to reveal the app (finishes ≈5.25 s). Light theme = white/ice
-canvas with brand-blue liquid (`#55A6FF → #2D8CFF`); dark theme = midnight navy
-canvas with white liquid. The loader deliberately carries no station-count or
-sync copy, so it stays valid as stations are added or removed; the login intro
-and station count below it follow the live list. The timeline is driven by
-`requestAnimationFrame` with `Date.now()` elapsed time; on finish `#boot` is
-removed from the DOM and `html.booting` is cleared. Under
-`prefers-reduced-motion: reduce` the loader shows the filled word, logo and
-100% statically, then fades after 1 s with no wave sweep or zoom. A click/tap/
-key press after 0.45 s skips; a `<head>` fallback timer finishes at 6.8 s.
+overlay shows the blue app-icon tile carrying the Airtracking droplet mark as a
+liquid vessel, with the `airtracking` wordmark and “Water Quality Control”
+tagline below: tile + wordmark enter over 0–0.42 s, liquid rises inside the
+droplet (two clipped wave layers + rising bubbles) over 0.42–3.4 s, the full
+logo holds to 3.92 s, then a rising wave clears the splash over 3.92–5.07 s. One
+wave function drives the `#boot` clip polygon, the wash crest and the foam line:
+the splash stays visible above the crest while the app is revealed below it
+under a fading blue gradient, and the crest exits above the top edge before
+`#boot` and `#bootWash` are removed from the DOM and `html.booting` is cleared.
+Light theme = ice-white canvas with the brand-blue tile and white→aqua liquid;
+dark theme = midnight-navy canvas, the same tile and a blue wash wave. The loader
+deliberately carries no counter, station-count or sync copy, so it stays valid as
+stations are added or removed; the login intro and station count below it follow
+the live list. The timeline is driven by `requestAnimationFrame` with
+`Date.now()` elapsed time. Under `prefers-reduced-motion: reduce` the loader
+shows the full droplet, wordmark and tagline statically, then fades after 1 s
+with no liquid motion or wave wash. A click/tap/key press after 0.45 s skips (not
+once the wave starts); a `<head>` fallback timer finishes at 6.8 s.
 
 **Login gate.** Anonymous visitors see a centered card on the ice-blue ground:
-brand lockup, a short product line, email + password fields (with an eye toggle),
-an inline error slot. No accounts are listed or pre-filled on the card.
-Below 1080 px the card becomes a full-width sheet-like panel. While a session
-is being restored the login stays hidden behind the boot curtain; once signed
-in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
+brand lockup, a short product line, floating-label email + password fields
+(`.ff`, eye toggle on the password), and an inline error hint that stays
+collapsed until needed. No accounts are listed or pre-filled on the card. An
+invalid submit nudges the card (`loginNudge`) and slides the hint out; a valid
+one turns the submit button into a spinner and then a check before the app
+starts. Below 1080 px the card becomes a full-width sheet-like panel. While a
+session is being restored the login stays hidden behind the boot curtain; once
+signed in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
 
 **Settings view (`#/settings`).**
 
@@ -334,6 +362,20 @@ Run through this list before shipping a UI change.
       and no thumb is left invisible or misplaced.
 - [ ] Hover effects are wrapped in `@media (hover: hover) and (pointer: fine)`.
 
+**Feedback & waiting**
+
+- [ ] Async buttons run busy → done (`fxBtn`), not just `disabled`.
+- [ ] Refresh / data swaps show the `.view-skeleton` shimmer and answer with a
+      promise toast; reduced motion still lands on the re-rendered view.
+- [ ] Phone views keep pull-to-refresh at scroll top (except the map and
+      sheets), the map info sheet snaps peek / half / full, and sheets swipe
+      down to dismiss with a rubber-band when pushed up.
+- [ ] Empty views use one of the six `U.emptyState()` kinds, and
+      **More → Interface states** still shows all six side by side.
+- [ ] Export CSV stays contextual (Recent measurements card, station cards,
+      phone More sheet); the desktop topbar holds search, theme, refresh,
+      account.
+
 **Content & honesty**
 
 - [ ] Simulated readings are labelled as simulated; predictions are labelled rule-based.
@@ -347,12 +389,15 @@ Run through this list before shipping a UI change.
 
 **Verification recipe (used for this build)**
 
-Static screenshots were captured with headless Chrome at 390×844 (light + dark),
-820×1180, 1024×768, 1440×960, with loader frames sampled at ~1.7 s and ~3.9 s
-(light + dark, desktop + phone), plus click sequences for station add/edit/
-delete, station chips, alert filters, map style and the appearance toggle.
-Console logs and page errors were captured and checked for zero errors on all
-five routes, with no horizontal overflow at 390, 820, 1024 or 1440 px.
+The server suite (`npm test` in `server/`) covers auth, roles and settings.
+The headless Chrome checks (`dynamic-test.mjs`, 82 assertions) cover the loader
+timeline, reduced motion, station add/edit/delete, every view at 390 / 820 /
+1024 / 1440 px with zero console errors and no horizontal overflow, the
+`file://` login gate, then the feedback layer: login shake + hint, skeleton +
+toast + check icon, six-state board, pull-to-refresh at the top of the phone
+view, map snap-sheet cycle and swipe-dismiss on the More sheet. Static renders
+for this build live in `screenshots/`; every state in the design check above is
+readable in light and dark at both shells.
 
 ---
 
@@ -363,13 +408,13 @@ index.html               shell, boot overlay, SVG sprite, login form, nav + mobi
 screenshots/             final desktop web (1440×960) and phone app (390×844) renders incl. login + settings
 assets/css/app.css       tokens, desktop shell, components, phone shell, motion, login, settings, reduced motion
 assets/js/data.js        deterministic sample data + limits/status rules
-assets/js/ui.js          HTML/SVG builders (gauge, sparkline, trend, bars, chips)
+assets/js/ui.js          HTML/SVG builders (gauge, charts, pills, emptyState, …)
 assets/js/config.js      auth mode config
 assets/js/auth.js        Better Auth client wrapper, session gate, role helpers
 assets/js/settings.js    settings store + /api/settings sync + redaction
 assets/js/settings-view.js  Settings workspace templates + actions (Stations, Networks, Map, ESP, Access)
 assets/js/views.js       per-view templates
-assets/js/app.js         state, routing, render, updateChrome, syncThumbs, sheets, export
+assets/js/app.js         state, routing, render, updateChrome, syncThumbs, fxBtn/toasts, pull + sheets, export
 assets/js/vendor/        prebuilt Better Auth client bundle
 assets/fonts/            Sora + DM Sans variable WOFF2 (OFL)
 assets/img/              Esri imagery crops, favicon.svg

@@ -193,19 +193,25 @@
   };
 
   /* ---------- login screen ---------- */
-  A.login = { form: null, email: null, password: null, error: null, submit: null, toggle: null };
-  function loginError(msg) {
-    var el = A.login.error;
+  A.login = { form: null, email: null, password: null, error: null, hint: null, card: null, submit: null, toggle: null };
+  function loginError(msg, shake) {
+    var el = A.login.error, hint = A.login.hint || (el && el.parentNode);
     if (!el) return;
-    if (!msg) { el.hidden = true; el.textContent = ''; return; }
+    if (!msg) { el.hidden = true; el.textContent = ''; if (hint) hint.classList.remove('is-on'); return; }
     el.textContent = msg; el.hidden = false;
+    /* The hint slides out under the fields after the card gives a friendly shake. */
+    if (hint) { hint.classList.remove('is-on'); void hint.offsetWidth; hint.classList.add('is-on'); }
+    if (shake && A.login.card) {
+      var card = A.login.card; card.classList.remove('is-shaking'); void card.offsetWidth; card.classList.add('is-shaking');
+    }
   }
-  function loginBusy(on) {
+  function loginBusy(on, done) {
     var b = A.login.submit;
     if (!b) return;
-    b.disabled = !!on; b.classList.toggle('is-busy', !!on);
+    b.disabled = !!on || !!done; b.classList.toggle('is-busy', !!on); b.classList.toggle('is-done', !!done);
+    b.classList.remove('is-pop'); if (done) { void b.offsetWidth; b.classList.add('is-pop'); }
     var lbl = b.querySelector('.btn-label');
-    if (lbl) lbl.textContent = on ? 'Signing in…' : 'Sign in';
+    if (lbl) lbl.textContent = done ? 'Signed in' : on ? 'Signing in…' : 'Sign in';
   }
   function showLogin(message) {
     var el = document.getElementById('login');
@@ -238,18 +244,24 @@
       if (res && res.error) throw new Error(res.error.message || 'Sign in failed.');
       return probeSession(6000);
     }).then(function (sess) {
-      A.signInBusy = false; loginBusy(false);
       if (!sess || !sess.user) throw new Error('Signed in, but no session was returned. Check that cookies are allowed for this origin.');
       A.error = null;
-      applySession(sess, 'server');
-      if (A.login.password) A.login.password.value = '';
-      if (window.AT_APP && window.AT_APP.start) window.AT_APP.start();
-      return A.user;
+      /* Classic success beat: spinner turns into a check before the dashboard starts. */
+      loginBusy(false, true);
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          A.signInBusy = false; loginBusy(false, false);
+          applySession(sess, 'server');
+          if (A.login.password) A.login.password.value = '';
+          if (window.AT_APP && window.AT_APP.start) window.AT_APP.start();
+          resolve(A.user);
+        }, 560);
+      });
     }).catch(function (err) {
-      A.signInBusy = false; loginBusy(false);
+      A.signInBusy = false; loginBusy(false, false);
       var msg = err && err.message ? err.message : 'Sign in failed.';
       if (/Failed to fetch|NetworkError|Load failed|abort/i.test(msg)) msg = 'Cannot reach the auth server at ' + (A.apiBase || 'this origin') + '. Is `npm start` running in server/?';
-      loginError(msg);
+      loginError(msg, true);
       throw err;
     });
   }
@@ -270,13 +282,15 @@
     A.login.email = document.getElementById('loginEmail');
     A.login.password = document.getElementById('loginPassword');
     A.login.error = document.getElementById('loginError');
+    A.login.hint = document.querySelector('.login-hint-wrap');
+    A.login.card = document.querySelector('.login-card');
     A.login.submit = document.getElementById('loginSubmit');
     A.login.toggle = document.getElementById('loginPwToggle');
     if (!A.login.form) return;
     A.login.form.addEventListener('submit', function (e) {
       e.preventDefault();
       var email = (A.login.email.value || '').trim(), pw = A.login.password.value || '';
-      if (!email || !pw) { loginError('Enter your email and password.'); (email ? A.login.password : A.login.email).focus(); return; }
+      if (!email || !pw) { loginError('Enter your email and password.', true); (email ? A.login.password : A.login.email).focus(); return; }
       signIn(email, pw).catch(function () { });
     });
     if (A.login.toggle) A.login.toggle.addEventListener('click', function () {
