@@ -22,7 +22,7 @@
 
   var state = {
     view: 'overview',
-    station: loadPref('station', 'AIR-01'),
+    station: loadPref('station', D.devices[0].id),
     param: 'do', days: loadPref('days', 14), heroParam: 'do',
     alertFilter: 'all',
     mapStyle: defaultLayer(),
@@ -30,8 +30,12 @@
     theme: loadPref('theme', 'light') === 'dark' ? 'dark' : 'light',
     updatedAt: Date.now()
   };
-  if (!D.deviceById(state.station)) state.station = 'AIR-01';
+  if (!D.deviceById(state.station)) state.station = D.devices[0].id;
   if ([7, 14, 30].indexOf(state.days) < 0) state.days = 14;
+  function ensureStation() {
+    if (!D.deviceById(state.station)) { state.station = D.devices[0].id; savePref('station', state.station); }
+    if (state.mapSel && !D.deviceById(state.mapSel)) state.mapSel = null;
+  }
 
   /* ================= routing ================= */
   function parseHash() { var h = (location.hash || '').replace(/^#\/?/, '').split('?')[0]; return TITLES[h] ? h : 'overview'; }
@@ -52,6 +56,7 @@
   /* ================= render ================= */
   function render() {
     if (!TITLES[state.view]) state.view = 'overview';
+    ensureStation();
     if (state.view === 'settings') { root.innerHTML = V.settings(state); }
     else {
       var html = state.view === 'overview' ? V.overview(state) : state.view === 'insights' ? V.insights(state) :
@@ -482,56 +487,117 @@
   window.addEventListener('scroll', function () { tipEl.classList.remove('is-on'); }, { passive: true });
 
   /* ================= boot loader ================= */
-  var bootEl = document.getElementById('boot'), bootLeaving = false, bootSkip = null;
+  var bootEl = document.getElementById('boot'), bootCleanup = null;
   function finishBoot() {
     var html = document.documentElement;
-    if (bootLeaving) return;
-    bootLeaving = true;
-    if (bootSkip) { bootSkip(); bootSkip = null; }
-    if (!html.classList.contains('booting')) return; /* safety-net timer already revealed the app */
-    if (bootEl) { bootEl.classList.add('is-leaving'); bootEl.setAttribute('aria-hidden', 'true'); }
-    window.setTimeout(function () { html.classList.remove('booting'); }, 760);
+    if (bootCleanup) { bootCleanup(); bootCleanup = null; }
+    if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
+    bootEl = null;
+    html.classList.remove('booting');
   }
   function initBoot() {
     var html = document.documentElement;
-    if (!html.classList.contains('booting')) return;
-    var info = window.__boot || { t0: Date.now() };
-    var MIN = 1800; /* ms of logo choreography before the curtain lifts */
-    var status = document.getElementById('bootStatus'), wrap = status && status.parentNode;
-    var lines = ['Syncing four stations…', 'Reading water quality…', 'Preparing your overview…'];
-    var timers = [];
-    lines.forEach(function (text, i) {
-      if (!i || !status) return;
-      timers.push(window.setTimeout(function () {
-        if (bootLeaving) return;
-        wrap.classList.add('is-swap');
-        timers.push(window.setTimeout(function () { status.textContent = text; wrap.classList.remove('is-swap'); }, 170));
-      }, 600 + i * 520));
-    });
-    function ready() {
-      window.setTimeout(finishBoot, Math.max(0, MIN - (Date.now() - info.t0)));
+    bootEl = document.getElementById('boot');
+    if (!html.classList.contains('booting') || !bootEl) { if (html.classList.contains('booting')) html.classList.remove('booting'); return; }
+    var info = window.__boot || { t0: Date.now(), reduce: false };
+    info.finish = finishBoot;
+    var reduce = !!info.reduce;
+    var logo = bootEl.querySelector('.boot-logo');
+    var wave = document.getElementById('bootWave'), art = document.getElementById('bootArt'),
+        meta = document.getElementById('bootMeta'), pct = document.getElementById('bootPercent'),
+        bar = document.getElementById('bootBar');
+    if (reduce) bootEl.classList.add('is-reduce');
+    /* Timeline: 0–0.4s show word · 0.4–3.5s wave fill + counter · hold to 4.1s · zoom out to 5.25s */
+    var T = { show: 400, fillEnd: 3500, holdEnd: 4100, end: 5250 };
+    var t0 = info.t0, raf = 0, done = false, zoom = false, metaIn = false, metaOff = false, leaveTimer = null;
+    function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function drawWave(p, time) {
+      var level = 168 - p * 132;              // below descender → above cap height
+      var amp = 12 * Math.sin(Math.PI * p);   // calm at start and end
+      var d = 'M0 200 L0 ' + level.toFixed(2);
+      for (var x = 0; x <= 560; x += 8) {
+        var y = level + amp * Math.sin(x / 45 + time / 220) + amp * 0.4 * Math.sin(x / 23 - time / 160);
+        d += ' L' + x + ' ' + y.toFixed(2);
+      }
+      d += ' L560 200 Z';
+      if (wave) wave.setAttribute('d', d);
     }
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ready, ready); else ready();
-    /* Click, tap or press any key after the first beat to skip the intro. */
-    function skip(e) {
-      if (Date.now() - info.t0 < 450) return;
-      timers.forEach(clearTimeout);
+    function cleanup() {
+      done = true;
+      if (raf) cancelAnimationFrame(raf);
+      if (leaveTimer) clearTimeout(leaveTimer);
+      window.removeEventListener('keydown', onKey);
+    }
+    bootCleanup = cleanup;
+    function onKey(e) { if (e && !e.metaKey && !e.ctrlKey && !e.altKey) skip(); }
+    function skip() {
+      if (Date.now() - t0 < 450) return;
       finishBoot();
     }
-    function onKey(e) { if (e && !e.metaKey && !e.ctrlKey && !e.altKey) skip(e); }
+    if (reduce) {
+      /* Reduced motion: no wave sweep, no zoom — just a short static hold and fade. */
+      drawWave(1, 0);
+      if (logo) logo.style.opacity = '1';
+      if (art) art.style.opacity = '1';
+      if (pct) pct.textContent = '100%';
+      if (bar) bar.style.transform = 'scaleX(1)';
+      bootEl.addEventListener('pointerdown', finishBoot);
+      leaveTimer = window.setTimeout(function () {
+        if (done || !bootEl) return;
+        bootEl.classList.add('is-leaving');
+        leaveTimer = window.setTimeout(finishBoot, 340);
+      }, 1000);
+      return;
+    }
+    function tick() {
+      if (done) return;
+      var dt = Math.max(0, Date.now() - t0);
+      var p = clamp01((dt - T.show) / (T.fillEnd - T.show));
+      drawWave(p, dt);
+      if (logo) logo.style.opacity = clamp01(dt / T.show).toFixed(3);
+      if (art) art.style.opacity = clamp01(dt / T.show).toFixed(3);
+      if (dt >= T.show && !metaIn) { metaIn = true; if (meta) meta.classList.add('is-in'); }
+      if (pct) pct.textContent = Math.round(p * 100) + '%';
+      if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      if (dt >= T.fillEnd && !metaOff) {
+        metaOff = true;
+        if (meta) { meta.classList.remove('is-in'); meta.classList.add('is-hidden'); }
+      }
+      if (dt >= T.holdEnd) {
+        if (!zoom) { zoom = true; if (meta) meta.style.display = 'none'; if (logo) logo.style.display = 'none'; }
+        var z = clamp01((dt - T.holdEnd) / (T.end - T.holdEnd));
+        var ease = Math.pow(z, 3.4);                     // ease-in, matches cubic-bezier(.7, 0, .84, 0)
+        if (art) {
+          art.style.transform = 'scale(' + (1 + 4 * ease).toFixed(4) + ')';
+          art.style.opacity = (1 - Math.pow(z, 1.5)).toFixed(3);
+        }
+        bootEl.style.opacity = (z < 0.55 ? 1 : 1 - (z - 0.55) / 0.45).toFixed(3);
+      }
+      if (dt >= T.end) { finishBoot(); return; }
+      raf = requestAnimationFrame(tick);
+    }
+    /* Click, tap or press any key after the first beat to skip the intro. */
     window.addEventListener('keydown', onKey);
-    if (bootEl) bootEl.addEventListener('pointerdown', skip);
-    bootSkip = function () {
-      timers.forEach(clearTimeout);
-      window.removeEventListener('keydown', onKey);
-      if (bootEl) bootEl.removeEventListener('pointerdown', skip);
-    };
+    bootEl.addEventListener('pointerdown', skip);
+    raf = requestAnimationFrame(tick);
   }
 
   /* ================= settings sync ================= */
+  function updateLoginCount() {
+    var el = document.getElementById('loginStationCount'); if (el) el.textContent = D.devices.length;
+    var c = document.getElementById('loginStationCopy');
+    if (c) c.textContent = 'Hourly water-quality monitoring for ' + D.devices.length + ' ESP32 ' + (D.devices.length === 1 ? 'station' : 'stations') + ' across Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.';
+  }
+  function stationRemoved(id) {
+    if (state.station === id) { state.station = D.devices[0].id; savePref('station', state.station); }
+    if (state.mapSel === id) state.mapSel = null;
+    updateLoginCount();
+  }
   function onSettingsChange(reason) {
     var m = S.get().map;
     state.mapLabels = m.labels !== false;
+    ensureStation();
+    updateLoginCount();
     if (reason === 'server' || reason === 'local') {
       state.mapStyle = m.layer === 'street' ? 'street' : 'satellite'; savePref('mapStyle', state.mapStyle);
     }
@@ -558,7 +624,7 @@
     setInterval(updateUpdatedAgo, 20000);
     S.hydrate();
   }
-  window.AT_APP = { start: start, refresh: render, toast: toast, syncThumbs: syncThumbs, view: function () { return state.view; } };
+  window.AT_APP = { start: start, refresh: render, toast: toast, syncThumbs: syncThumbs, view: function () { return state.view; }, stationRemoved: stationRemoved };
 
   function init() {
     document.documentElement.setAttribute('data-theme', state.theme);
@@ -571,6 +637,7 @@
       S.onChange(function (reason) { if (reason === 'sync' && SU) SU.updateSync(); });
     }
     initBoot();
+    updateLoginCount();
     A.ready.then(function (sess) { if (sess) start(); });
   }
   init();

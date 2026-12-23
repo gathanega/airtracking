@@ -122,8 +122,8 @@ overlays, pin chips and the brand gradient stops).
 Every tab-like control shares one motion grammar. It was designed with the
 four-part interaction model (trigger → rules → feedback → loops & modes).
 Interaction states animate `transform`, `opacity` and `filter`; the only
-exceptions are the clipped sheen sweep, the boot tag’s letter-spacing and the
-boot curtain’s border-radius.
+exception is the clipped sheen sweep. The boot loader is a separate
+`requestAnimationFrame` timeline (see section 6).
 
 ### Motion tokens
 
@@ -249,6 +249,22 @@ Required attribution, always visible on the map:
 
 ## 6. Login gate and Settings workspace
 
+**Boot loader (white / dark screens).** Before the app paints, a full-viewport
+overlay shows the blue logo tile fading in above the `airtracking` wordmark:
+logo + wordmark fade in 0–0.4 s, a liquid wave clipped inside the letters rises
+bottom→top with the 0→100% counter and meter fill over 0.4–3.5 s, the fully
+filled word holds to 4.1 s, then zooms ~5× (`ease-in`) and fades out while the
+overlay fades to reveal the app (finishes ≈5.25 s). Light theme = white/ice
+canvas with brand-blue liquid (`#55A6FF → #2D8CFF`); dark theme = midnight navy
+canvas with white liquid. The loader deliberately carries no station-count or
+sync copy, so it stays valid as stations are added or removed; the login intro
+and station count below it follow the live list. The timeline is driven by
+`requestAnimationFrame` with `Date.now()` elapsed time; on finish `#boot` is
+removed from the DOM and `html.booting` is cleared. Under
+`prefers-reduced-motion: reduce` the loader shows the filled word, logo and
+100% statically, then fades after 1 s with no wave sweep or zoom. A click/tap/
+key press after 0.45 s skips; a `<head>` fallback timer finishes at 6.8 s.
+
 **Login gate.** Anonymous visitors see a centered card on the ice-blue ground:
 brand lockup, a short product line, email + password fields (with an eye toggle),
 an inline error slot. No demo accounts are listed or pre-filled on the card.
@@ -266,9 +282,11 @@ in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
 - **Forms:** two- to four-column grid on desktop; labels above inputs; inline
   `.set-error` message under the grid plus `.is-invalid` on the offending
   input; disabled inputs for read-only roles.
-- **Lists:** station cards, network rows (with priority controls and a confirm
-  bar for delete), coordinate editor, ESP token cards (masked value by default,
-  reveal / copy / rotate), and the Access user table + role matrix.
+- **Lists:** station cards (add form with auto `AIR-XX` preview, inline delete
+  confirm; 1–50 stations, last one cannot be deleted), network rows (with
+  priority controls and a confirm bar for delete), coordinate editor, ESP token
+  cards (masked value by default, reveal / copy / rotate), and the Access user
+  table + role matrix.
 - **Map coordinates:** a four-column grid row per station on desktop
   (Station · Latitude · Longitude · Status) that collapses to a two-column
   block on phones; status chips flip between teal “Inside bounds” and coral
@@ -330,11 +348,11 @@ Run through this list before shipping a UI change.
 **Verification recipe (used for this build)**
 
 Static screenshots were captured with headless Chrome at 390×844 (light + dark),
-360×780, 820×1180, 1280×900 and 1280×1800, with
-`--force-prefers-reduced-motion` so states are deterministic, plus click
-sequences for station chips, alert filters, map style and the appearance
-toggle. Console logs were captured with `--enable-logging=stderr` and checked
-for zero errors on all five routes.
+820×1180, 1024×768, 1440×960, with loader frames sampled at ~1.7 s and ~3.9 s
+(light + dark, desktop + phone), plus click sequences for station add/edit/
+delete, station chips, alert filters, map style and the appearance toggle.
+Console logs and page errors were captured and checked for zero errors on all
+five routes, with no horizontal overflow at 390, 820, 1024 or 1440 px.
 
 ---
 

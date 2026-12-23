@@ -4,62 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0B5CFF">
-  <meta name="description" content="Airtracking Water Quality Control — hourly water quality monitoring across four stations in Kota Malang.">
+  <meta name="description" content="Airtracking Water Quality Control — hourly water quality monitoring for ESP32 stations in Kota Malang.">
   <title>Airtracking · Water Quality Control — Kota Malang</title>
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/app.css">
   <script>
-    /* Pre-apply the saved theme and arm the brand boot loader before first paint. */
+    /* Pre-apply the saved theme and arm the wave-fill boot loader before first paint. */
     (function () {
       var d = document.documentElement, theme = 'light';
       try { var s = localStorage.getItem('at.theme'); if (s) theme = JSON.parse(s) === 'dark' ? 'dark' : 'light'; } catch (e) { }
       d.setAttribute('data-theme', theme);
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.__boot = { reduce: !!reduce, t0: Date.now() };
-      if (reduce) return;
+      var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      var t0 = Date.now();
+      window.__boot = { reduce: reduce, t0: t0, finish: null };
       d.classList.add('booting');
       /* Safety net: reveal the app even if the main script fails to load. */
-      window.setTimeout(function () { d.classList.remove('booting'); }, 3600);
+      window.setTimeout(function () {
+        if (window.__boot && window.__boot.finish) window.__boot.finish();
+        else d.classList.remove('booting');
+      }, 6800);
     })();
   </script>
 </head>
 <body data-view="overview">
 
-  <!-- ============ brand boot loader ============ -->
+  <!-- ============ brand boot loader: wave-fill wordmark ============ -->
   <div class="boot" id="boot" role="status" aria-live="polite" aria-label="Loading Airtracking dashboard">
     <div class="boot-bg" aria-hidden="true">
       <span class="boot-orb boot-orb-a"></span>
       <span class="boot-orb boot-orb-b"></span>
       <div class="boot-tide">
-        <svg class="boot-wave wv2" viewBox="0 0 2880 240" preserveAspectRatio="none"><path d="M0 120 C 120 92 180 92 240 120 S 360 148 480 120 S 600 92 720 120 S 840 148 960 120 S 1080 92 1200 120 S 1320 148 1440 120 S 1560 92 1680 120 S 1800 148 1920 120 S 2040 92 2160 120 S 2280 148 2400 120 S 2520 92 2640 120 S 2760 148 2880 120 L2880 240 L0 240 Z" fill="var(--boot-wave-2)"/></svg>
-        <svg class="boot-wave wv1" viewBox="0 0 2880 240" preserveAspectRatio="none"><path d="M0 96 C 120 64 180 64 240 96 S 360 128 480 96 S 600 64 720 96 S 840 128 960 96 S 1080 64 1200 96 S 1320 128 1440 96 S 1560 64 1680 96 S 1800 128 1920 96 S 2040 64 2160 96 S 2280 128 2400 96 S 2520 64 2640 96 S 2760 128 2880 96 L2880 240 L0 240 Z" fill="var(--boot-wave-1)"/></svg>
+        <svg class="boot-wave wv2" viewBox="0 0 2880 240" preserveAspectRatio="none"><path d="M0 120 C 120 92 180 92 240 120 S 360 148 480 120 S 600 92 720 120 S 840 148 960 120 S 1080 92 1200 120 S 1320 148 1440 120 S 1560 92 1680 120 S 1800 148 1920 120 S 2040 92 2160 120 S 2280 148 2400 120 S 2520 92 2640 120 S 2760 148 2880 120 L2880 240 L0 240 Z" fill="var(--boot-tide-2)"/></svg>
+        <svg class="boot-wave wv1" viewBox="0 0 2880 240" preserveAspectRatio="none"><path d="M0 96 C 120 64 180 64 240 96 S 360 128 480 96 S 600 64 720 96 S 840 128 960 96 S 1080 64 1200 96 S 1320 128 1440 96 S 1560 64 1680 96 S 1800 128 1920 96 S 2040 64 2160 96 S 2280 128 2400 96 S 2520 64 2640 96 S 2760 128 2880 96 L2880 240 L0 240 Z" fill="var(--boot-tide-1)"/></svg>
       </div>
     </div>
-    <div class="boot-core">
-      <div class="boot-mark" aria-hidden="true">
-        <span class="boot-ring"></span>
-        <span class="boot-ring boot-ring-2"></span>
-        <svg viewBox="0 0 72 72">
-          <defs>
-            <clipPath id="bootClip">
-              <path d="M36 3C32.2 8.6 10 27.2 10 45c0 4.3 1.1 8.3 3 11.8L36 34.5l23 22.3c1.9-3.5 3-7.5 3-11.8C62 27.2 39.8 8.6 36 3Z"/>
-              <path d="M36 38l21.2 20.5A26 26 0 0 1 36 71a26 26 0 0 1-21.2-12.5L36 38Z"/>
-            </clipPath>
-            <linearGradient id="bootGlintGrad" x1="-16" y1="0" x2="-2" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stop-color="#E4F5FF" stop-opacity="0"/>
-              <stop offset=".5" stop-color="#F4FBFF" stop-opacity=".95"/>
-              <stop offset="1" stop-color="#E4F5FF" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path class="boot-facet boot-facet-main" fill="var(--boot-crest)" d="M36 3C32.2 8.6 10 27.2 10 45c0 4.3 1.1 8.3 3 11.8L36 34.5l23 22.3c1.9-3.5 3-7.5 3-11.8C62 27.2 39.8 8.6 36 3Z"/>
-          <path class="boot-facet boot-facet-fold" fill="var(--boot-fold)" d="M36 38l21.2 20.5A26 26 0 0 1 36 71a26 26 0 0 1-21.2-12.5L36 38Z"/>
-          <g clip-path="url(#bootClip)"><rect class="boot-glint" x="-16" y="-14" width="14" height="100" fill="url(#bootGlintGrad)"/></g>
-        </svg>
-      </div>
-      <div class="boot-word" aria-hidden="true"><span class="boot-air"><i>a</i><i>i</i><i>r</i></span><span class="boot-tracking"><i>t</i><i>r</i><i>a</i><i>c</i><i>k</i><i>i</i><i>n</i><i>g</i></span></div>
-      <div class="boot-tag" aria-hidden="true">Water Quality Control</div>
-      <div class="boot-meter" aria-hidden="true"><i class="boot-meter-fill"></i></div>
-      <div class="boot-status" aria-hidden="true"><span class="boot-status-dot"></span><span id="bootStatus">Syncing four stations…</span></div>
+    <div class="boot-logo" aria-hidden="true"><svg viewBox="0 0 72 72"><use href="#i-logo"></use></svg></div>
+    <div class="boot-artwrap" id="bootArt" aria-hidden="true">
+      <svg class="boot-art" viewBox="0 0 560 200" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <clipPath id="bootClip">
+            <text class="boot-svgword" x="280" y="132" text-anchor="middle" textLength="480" lengthAdjust="spacingAndGlyphs">airtracking</text>
+          </clipPath>
+          <linearGradient id="bootLiquid" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" class="boot-stop-a"/>
+            <stop offset="1" class="boot-stop-b"/>
+          </linearGradient>
+        </defs>
+        <text class="boot-svgword boot-svgword-dim" x="280" y="132" text-anchor="middle" textLength="480" lengthAdjust="spacingAndGlyphs">airtracking</text>
+        <g clip-path="url(#bootClip)"><path id="bootWave" fill="url(#bootLiquid)" d="M0 200 L560 200 L560 200 L0 200 Z"/></g>
+      </svg>
+    </div>
+    <div class="boot-meta" id="bootMeta" aria-hidden="true">
+      <span class="boot-tagline">Water Quality Control</span>
+      <div class="boot-meter"><i class="boot-meter-fill" id="bootBar"></i></div>
+      <div class="boot-readout"><b class="boot-percent" id="bootPercent">0%</b></div>
     </div>
   </div>
 
@@ -141,9 +139,9 @@
           <span class="login-word"><b>air<span>tracking</span></b><small>Water Quality Control</small></span>
         </div>
         <h1>Clear water,<br><span>one calm console.</span></h1>
-        <p>Hourly water-quality monitoring for four ESP32 stations across Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.</p>
+        <p id="loginStationCopy">Hourly water-quality monitoring for 4 ESP32 stations across Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.</p>
         <div class="login-facts" aria-hidden="true">
-          <div><b>4</b><span>stations</span></div>
+          <div><b id="loginStationCount">4</b><span>stations</span></div>
           <div><b>6</b><span>parameters</span></div>
           <div><b>1h</b><span>cadence</span></div>
         </div>

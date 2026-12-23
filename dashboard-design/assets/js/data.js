@@ -3,6 +3,9 @@
  * Mirrors the shape of the Laravel API (/api/public/devices, /history, /limits, /predict)
  * and the DemoSeeder stations (Kota Malang), generated deterministically in the browser
  * so the dashboard works with or without a server.
+ *
+ * Stations are dynamic: add / remove a station and every derived rollup (history,
+ * status, alerts, consistency, volume, compliance, prediction) is recomputed in place.
  */
 (function () {
   'use strict';
@@ -55,6 +58,11 @@
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
+  }
+  function hash32(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
   }
 
   function ramp(h, span, hold) {
@@ -113,7 +121,7 @@
 
   /* ---------- generate hourly readings ---------- */
   function genHistory(dev) {
-    var r = mulberry32(dev.seed), p = dev.profile, ev = p.events, out = [];
+    var r = mulberry32(dev.seed), p = dev.profile, ev = p.events || {}, out = [];
     function noise() { return (r() + r() + r() + r() - 2); } // ~[-2, 2]
     for (var i = 0; i < N; i++) {
       var t = END_H - (N - 1 - i) * HOUR;
@@ -156,25 +164,6 @@
     return out;
   }
 
-  /* ---------- derived data ---------- */
-  var HISTORY = {}, LAST = {}, STATUS = {};
-  DEVICES.forEach(function (dev) {
-    var hist = genHistory(dev);
-    HISTORY[dev.id] = hist;
-    var l = hist[hist.length - 1];
-    var last = { ts: new Date(l.measured_at).getTime() };
-    var st = {};
-    K.forEach(function (k) { last[k] = l[k]; st[k] = status(k, l[k]); });
-    LAST[dev.id] = last;
-    STATUS[dev.id] = st;
-    dev.last = last;
-    dev.lastSeen = last.ts;
-    dev.status = st;
-    dev.cal_ph = new Date(NOW - 8 * DAY).toISOString();
-    dev.cal_ec = new Date(NOW - 8 * DAY).toISOString();
-    dev.sd_pending = 0;
-  });
-
   function worst(st) {
     var r = 'ok';
     K.forEach(function (k) { if (st && st[k] === 'crit') r = 'crit'; else if (st && st[k] === 'warn' && r !== 'crit') r = 'warn'; });
@@ -186,17 +175,21 @@
     return Math.max(0, +s.toFixed(1));
   }
   function deviceById(id) { for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i].id === id) return DEVICES[i]; return null; }
+
+  /* ---------- derived state (rebuilt whenever the station list changes) ---------- */
+  var HISTORY = {}, LAST = {}, STATUS = {}, CONSISTENCY = {}, COMPLIANCE = {}, ALERTS = [];
+  var VOLUME = [], VOLUME_TOTAL = 0, VOLUME_MAX = 0, VOLUME_CAP = 0;
+  var COMPLIANCE_ALL = { good: 0, total: 0, pct: 100 }, AVG_TURB = 0, TURB_LOWER_PCT = 0, AVG_COMPLIANCE = 100;
+  var turbBase = 3.4;
+
   function history(id) { return HISTORY[id] || []; }
   function lastN(id, n) { var h = HISTORY[id] || []; return h.slice(Math.max(0, h.length - n)); }
   function windowHours(id, hours) { var h = HISTORY[id] || []; return h.filter(function (r) { return r.t > END_H - hours * HOUR; }); }
   function windowDays(id, days) { var h = HISTORY[id] || []; return h.filter(function (r) { return r.t > END_H - days * DAY; }); }
 
-  DEVICES.forEach(function (d) { d.worst = worst(d.status); d.score = scoreOf(d.status); });
-
   /* ---------- alerts derived from the latest snapshot ---------- */
   function alertCopy(dev, k, sev) {
     var lim = LIM[k], v = dev.last[k], s = sev;
-    var hi = k === 'turb' || k === 'ec' || k === 'tds' || k === 'temp' || k === 'ph';
     if (k === 'do') {
       return s === 'crit'
         ? { title: 'Low dissolved oxygen', body: 'Down to ' + fmt(k, v) + ' mg/L, below the ' + lim.lo.toFixed(2) + ' mg/L minimum.' }
@@ -226,25 +219,6 @@
     return { title: lim.full + (s === 'crit' ? ' out of range' : ' nearing limit'), body: 'Reading ' + fmtVal(k, v) + ' · target ' + rangeText(k) + '.' };
   }
 
-  var ALERTS = [];
-  ['AIR-01', 'AIR-02', 'AIR-04', 'AIR-03'].forEach(function (id) {
-    var dev = deviceById(id);
-    K.forEach(function (k) {
-      var s = dev.status[k];
-      if (s === 'ok') return;
-      var c = alertCopy(dev, k, s);
-      ALERTS.push({
-        id: id + '-' + k, device: id, deviceName: dev.name, param: k,
-        severity: s, title: c.title, body: c.body, at: dev.last.ts, icon: k
-      });
-    });
-  });
-  ALERTS.sort(function (a, b) {
-    var rank = { crit: 0, warn: 1 };
-    if (rank[a.severity] !== rank[b.severity]) return rank[a.severity] - rank[b.severity];
-    return Date.parse(b.at) - Date.parse(a.at);
-  });
-
   /* ---------- 30-day rollups ---------- */
   function freshness(endTs) {
     // simulated plan adherence: a day is "on plan" when the station delivered at least 22 hourly readings
@@ -256,49 +230,11 @@
     }
     return days;
   }
-  var CONSISTENCY = {};
-  DEVICES.forEach(function (dev) {
-    var days = freshness(), map = {};
-    days.forEach(function (x) { map[x.start] = x; });
-    history(dev.id).forEach(function (r) { var s = startOfDay(r.t); if (map[s]) map[s].count++; });
-    days.forEach(function (x) {
-      var expected = x.start === startOfDay(END_H) ? (new Date(END_H).getHours() + 1) : 24;
-      x.expected = expected;
-      x.onPlan = x.count >= Math.max(0, Math.min(22, expected - 2));
-    });
-    CONSISTENCY[dev.id] = { days: days, onPlan: days.filter(function (x) { return x.onPlan; }).length, total: days.length };
-  });
-
-  /* daily volume across all stations */
-  var VOLUME = freshness(END_H - DAY), volMap = {};
-  VOLUME.forEach(function (x) { volMap[x.start] = x; x.count = 0; });
-  DEVICES.forEach(function (dev) { history(dev.id).forEach(function (r) { var s = startOfDay(r.t); if (volMap[s]) volMap[s].count++; }); });
-  var VOLUME_TOTAL = VOLUME.reduce(function (a, x) { return a + x.count; }, 0);
-  var VOLUME_MAX = DEVICES.length * 24 * DAYS;
-  var VOLUME_CAP = DEVICES.length * 24;
-
-  /* 30-day compliance rollups (all stations + per station) */
   function complianceOf(rows) {
     var total = 0, good = 0;
     rows.forEach(function (r) { K.forEach(function (k) { total++; var s = status(k, r[k]); if (s === 'ok') good++; else if (s === 'warn') good += 0.5; }); });
     return { good: good, total: total, pct: total ? good / total * 100 : 100 };
   }
-  var allRows = [];
-  DEVICES.forEach(function (d) { allRows = allRows.concat(history(d.id)); });
-  var COMPLIANCE_ALL = complianceOf(allRows);
-  var COMPLIANCE = {};
-  DEVICES.forEach(function (d) { COMPLIANCE[d.id] = complianceOf(history(d.id)); });
-
-  var turbSum = 0, turbN = 0, turbBase = 3.4;
-  allRows.forEach(function (r) { turbSum += r.turb; turbN++; });
-  var AVG_TURB = turbN ? turbSum / turbN : 0;
-  var TURB_LOWER_PCT = Math.max(0, Math.round((1 - AVG_TURB / turbBase) * 100));
-
-  var AVG_COMPLIANCE = (function () {
-    var tot = 0, good = 0;
-    DEVICES.forEach(function (d) { tot += COMPLIANCE[d.id].total; good += COMPLIANCE[d.id].good; });
-    return tot ? good / tot * 100 : 100;
-  })();
 
   /* ---------- prediction (rule-based, same idea as the Laravel demo predictor) ---------- */
   function predict(id) {
@@ -309,6 +245,139 @@
     var probs = ex.map(function (x, i) { return { label: labels[i], p: x / sm }; });
     var best = probs.reduce(function (a, b) { return b.p > a.p ? b : a; }, probs[0]);
     return { id: id, label: best.label, probs: probs, model: 'Rule-based baseline', basis_ts: dev.last.ts };
+  }
+
+  function recompute() {
+    HISTORY = {}; LAST = {}; STATUS = {};
+    DEVICES.forEach(function (dev) {
+      var hist = genHistory(dev);
+      HISTORY[dev.id] = hist;
+      var l = hist[hist.length - 1];
+      var last = { ts: new Date(l.measured_at).getTime() };
+      var st = {};
+      K.forEach(function (k) { last[k] = l[k]; st[k] = status(k, l[k]); });
+      LAST[dev.id] = last; STATUS[dev.id] = st;
+      dev.last = last; dev.lastSeen = last.ts; dev.status = st;
+      dev.cal_ph = new Date(NOW - 8 * DAY).toISOString();
+      dev.cal_ec = new Date(NOW - 8 * DAY).toISOString();
+      dev.sd_pending = 0;
+      dev.worst = worst(st);
+      dev.score = scoreOf(st);
+    });
+
+    ALERTS.length = 0;
+    DEVICES.forEach(function (dev) {
+      K.forEach(function (k) {
+        var s = dev.status[k];
+        if (s === 'ok') return;
+        var c = alertCopy(dev, k, s);
+        ALERTS.push({
+          id: dev.id + '-' + k, device: dev.id, deviceName: dev.name, param: k,
+          severity: s, title: c.title, body: c.body, at: dev.last.ts, icon: k
+        });
+      });
+    });
+    ALERTS.sort(function (a, b) {
+      var rank = { crit: 0, warn: 1 };
+      if (rank[a.severity] !== rank[b.severity]) return rank[a.severity] - rank[b.severity];
+      return Date.parse(b.at) - Date.parse(a.at);
+    });
+
+    CONSISTENCY = {};
+    DEVICES.forEach(function (dev) {
+      var days = freshness(), map = {};
+      days.forEach(function (x) { map[x.start] = x; });
+      history(dev.id).forEach(function (r) { var s = startOfDay(r.t); if (map[s]) map[s].count++; });
+      days.forEach(function (x) {
+        var expected = x.start === startOfDay(END_H) ? (new Date(END_H).getHours() + 1) : 24;
+        x.expected = expected;
+        x.onPlan = x.count >= Math.max(0, Math.min(22, expected - 2));
+      });
+      CONSISTENCY[dev.id] = { days: days, onPlan: days.filter(function (x) { return x.onPlan; }).length, total: days.length };
+    });
+
+    /* daily volume across all stations */
+    VOLUME = freshness(END_H - DAY);
+    var volMap = {};
+    VOLUME.forEach(function (x) { volMap[x.start] = x; x.count = 0; });
+    DEVICES.forEach(function (dev) { history(dev.id).forEach(function (r) { var s = startOfDay(r.t); if (volMap[s]) volMap[s].count++; }); });
+    VOLUME_TOTAL = VOLUME.reduce(function (a, x) { return a + x.count; }, 0);
+    VOLUME_MAX = DEVICES.length * 24 * DAYS;
+    VOLUME_CAP = DEVICES.length * 24;
+
+    /* 30-day compliance rollups (all stations + per station) */
+    var allRows = [];
+    DEVICES.forEach(function (d) { allRows = allRows.concat(history(d.id)); });
+    COMPLIANCE_ALL = complianceOf(allRows);
+    COMPLIANCE = {};
+    DEVICES.forEach(function (d) { COMPLIANCE[d.id] = complianceOf(history(d.id)); });
+
+    var turbSum = 0, turbN = 0;
+    allRows.forEach(function (r) { turbSum += r.turb; turbN++; });
+    AVG_TURB = turbN ? turbSum / turbN : 0;
+    TURB_LOWER_PCT = Math.max(0, Math.round((1 - AVG_TURB / turbBase) * 100));
+
+    var tot = 0, good = 0;
+    DEVICES.forEach(function (d) { tot += COMPLIANCE[d.id].total; good += COMPLIANCE[d.id].good; });
+    AVG_COMPLIANCE = tot ? good / tot * 100 : 100;
+    publish();
+  }
+
+  /* ---------- station add / remove ---------- */
+  function makeProfile(id) {
+    var h = hash32('station:' + id), r = mulberry32(h);
+    function between(a, b) { return a + (b - a) * r(); }
+    var events = {};
+    if (r() < 0.55) events.doRamp = { amp: +between(1.2, 3.2).toFixed(2), span: Math.round(between(18, 42)), hold: Math.round(between(0, 2)) };
+    if (r() < 0.5) events.turbBump = { amp: +between(0.8, 3.4).toFixed(1), center: Math.round(between(10, 22)), width: Math.round(between(12, 22)) };
+    if (r() < 0.35) events.phDip = +between(0.08, 0.22).toFixed(2);
+    if (r() < 0.3) events.ecBoost = Math.round(between(60, 160));
+    if (r() < 0.3) events.tempDip = +between(0.2, 0.55).toFixed(2);
+    var gaps = [], n = 1 + Math.floor(r() * 4);
+    for (var i = 0; i < n; i++) { var start = Math.round(between(12, 650)); gaps.push([start, start + Math.round(between(3, 9))]); }
+    return {
+      seed: h % 1000000,
+      phase: +(r() * 6.283).toFixed(2),
+      profile: {
+        turbBase: +between(2.1, 2.9).toFixed(2), doOff: +between(-0.14, 0.12).toFixed(2),
+        phOff: +between(-0.07, 0.12).toFixed(2), ecBase: Math.round(between(440, 640)),
+        tempOff: +between(-0.1, 0.2).toFixed(2), events: events, gaps: gaps
+      }
+    };
+  }
+  function addDevice(st) {
+    var existing = st && deviceById(st.id);
+    if (existing) return existing;
+    var g = makeProfile(st.id);
+    var dev = {
+      id: st.id, name: st.name || st.id, loc: st.loc || '', kind: st.kind || 'Monitoring station', place: st.place || 'Kota Malang',
+      battery: typeof st.battery === 'number' ? st.battery : 55 + (hash32('bat:' + st.id) % 40),
+      cal_ph: null, cal_ec: null, sd_pending: 0, fw: '0.3.1',
+      lat: st.lat, lng: st.lng, pinW: st.pinW || 'top', pinT: st.pinT || 'top',
+      seed: g.seed, phase: g.phase, profile: g.profile
+    };
+    DEVICES.push(dev);
+    return dev;
+  }
+  function removeDevice(id) {
+    var i = -1;
+    for (var j = 0; j < DEVICES.length; j++) if (DEVICES[j].id === id) { i = j; break; }
+    if (i >= 0) DEVICES.splice(i, 1);
+  }
+  /* Align the data layer with the settings station list (keeps order, adds missing, drops removed). */
+  function syncStations(list) {
+    var ids = Object.create(null), order = [];
+    (list || []).forEach(function (s) {
+      if (!s || !s.id || ids[s.id]) return;
+      ids[s.id] = true; order.push(s.id); addDevice(s);
+    });
+    for (var i = DEVICES.length - 1; i >= 0; i--) if (!ids[DEVICES[i].id]) DEVICES.splice(i, 1);
+    var byId = Object.create(null);
+    DEVICES.forEach(function (d) { byId[d.id] = d; });
+    var sorted = [];
+    order.forEach(function (id) { if (byId[id]) sorted.push(byId[id]); });
+    DEVICES.length = 0;
+    Array.prototype.push.apply(DEVICES, sorted);
   }
 
   /* ---------- daylight formatting helpers ---------- */
@@ -349,6 +418,12 @@
     return lines.join('\r\n');
   }
 
+  /* Place the next station on a free point inside the map bounds (deterministic per index). */
+  function suggestPoint(index) {
+    var r = mulberry32(hash32('pin:' + index)), latMin = -7.996, latMax = -7.912, lngMin = 112.592, lngMax = 112.648;
+    return { lat: +(latMin + r() * (latMax - latMin)).toFixed(4), lng: +(lngMin + r() * (lngMax - lngMin)).toFixed(4) };
+  }
+
   /* Malang basemap exports (assets/img/malang-{wide,tall}-{sat,street}.jpg).
      wide = desktop / landscape crop, tall = phone / portrait crop. Pins are placed from lat/lng. */
   var MAP = {
@@ -359,7 +434,7 @@
   MAP.wide.aspect = MAP.wide.w / MAP.wide.h;
   MAP.tall.aspect = MAP.tall.w / MAP.tall.h;
 
-  window.AT_DATA = {
+  var API = {
     K: K, LIM: LIM, ST: ST, DAYS: DAYS, HOUR: HOUR, DAY: DAY, MAP: MAP,
     NOW: NOW, END_H: END_H,
     devices: DEVICES, alerts: ALERTS,
@@ -370,6 +445,16 @@
     compliance: COMPLIANCE, complianceAll: COMPLIANCE_ALL, avgCompliance: AVG_COMPLIANCE,
     avgTurb: AVG_TURB, turbLowerPct: TURB_LOWER_PCT, turbBase: turbBase,
     predict: predict, csv: csv,
+    addDevice: addDevice, removeDevice: removeDevice, syncStations: syncStations, suggestPoint: suggestPoint,
+    refresh: recompute,
     fmtTime: hhmm, fmtWhen: when, fmtShortWhen: shortWhen, fmtAgo: ago, fmtDay: dayMonth, fmtLongDate: longDate
   };
+  function publish() {
+    API.consistency = CONSISTENCY; API.volume = VOLUME; API.volumeTotal = VOLUME_TOTAL;
+    API.volumeMax = VOLUME_MAX; API.volumeCap = VOLUME_CAP;
+    API.compliance = COMPLIANCE; API.complianceAll = COMPLIANCE_ALL; API.avgCompliance = AVG_COMPLIANCE;
+    API.avgTurb = AVG_TURB; API.turbLowerPct = TURB_LOWER_PCT;
+  }
+  window.AT_DATA = API;
+  recompute();
 })();

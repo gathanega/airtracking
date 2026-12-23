@@ -1,9 +1,9 @@
 /*
  * AirTracking — Firmware CONTROLLER (ESP32 #1)
  * --------------------------------------------
- * Tugas: jadwal ukur (deep sleep + timer), nyalakan rail daya, bangunkan sensor node,
- * terima data, simpan ke microSD (buffer), sambung WiFi lalu kirim ke server AirTracking
- * (HTTP POST /api/ingest, atau MQTT), tampilkan di LCD, dan sediakan MODE AP untuk setup.
+ * Siklus hidup: bangun (timer/tombol/switch AP) -> [mode AP bila perlu] -> ukur & simpan
+ * ke microSD -> sambung WiFi -> kirim antrean ke server AirTracking (HTTP POST /api/ingest
+ * atau MQTT) -> jadwalkan siklus berikutnya -> deep sleep.
  *
  * Library (Library Manager Arduino IDE):
  *   "RTClib" (Adafruit), "LiquidCrystal_I2C" (Frank de Brabander), "PubSubClient" (Nick O'Leary;
@@ -32,6 +32,8 @@
 #include "ap_page.h"
 #include "ap_mode.h"
 
+static ApMode apMode;                 // satu instance WebServer/DNSServer untuk seluruh masa hidup alat
+
 static float clampf(float v, float lo, float hi) {
   return isnan(v) ? v : (v < lo ? lo : (v > hi ? hi : v));
 }
@@ -55,7 +57,14 @@ static String makeRecord(uint32_t ts, const NodeReading& r) {
   return s;
 }
 
-// Satu siklus: ukur -> simpan -> kirim. manual = dipicu tombol/halaman AP.
+// Jadwal berikutnya dihitung dari awal siklus; bila jam belum valid, timer jatuh ke interval penuh.
+static void scheduleNextCycle(uint32_t cycleStartMs) {
+  const uint32_t e = nowEpoch();
+  const uint32_t elapsedS = (millis() - cycleStartMs) / 1000;
+  g_nextDue = e ? (e > elapsedS ? e - elapsedS : e) + cfg.intervalS : 0;
+}
+
+// Satu siklus: ukur -> simpan (write-ahead) -> kirim. manual = dipicu tombol/halaman AP.
 void runCycle(bool manual) {
   const uint32_t startMs = millis();
   Serial.printf("[cycle] mulai (%s)\n", manual ? "manual" : "terjadwal");
@@ -70,14 +79,18 @@ void runCycle(bool manual) {
   const float vb = readVbat();
   g_batPct = vbatToPct(vb);
 
-  // --- Tahap 1: ukur + simpan (write-ahead ke SD sebelum dikirim) ---
+  // --- Tahap 1: ukur + simpan ke SD sebelum dikirim ---
   NodeReading r;
   String err, rec;
-  const bool have = takeMeasurement(r, err);
+  const bool have = Bridge::measure(r, err);
   if (have) {
     const uint32_t ts = nowEpoch();
     rec = makeRecord(ts, r);
-    g_last = {true, ts, r.ph, r.ec, r.tds, r.doo, r.temp, r.turb, g_batPct, vb};
+    g_last.valid = true;
+    g_last.ts = ts;
+    g_last.ph = r.ph; g_last.ec = r.ec; g_last.tds = r.tds;
+    g_last.doo = r.doo; g_last.temp = r.temp; g_last.turb = r.turb;
+    g_last.bat = g_batPct; g_last.vbat = vb;
     archiveCsv(ts, r.ph, r.ec, r.tds, r.doo, r.temp, r.turb);
     if (sdOk) sdAppendLine(PENDING_FILE, rec);
     Serial.println("[cycle] data: " + rec);
@@ -85,7 +98,7 @@ void runCycle(bool manual) {
     Serial.println("[cycle] ukur GAGAL: " + err);
   }
 
-  // --- Tahap 2: kirim (antrean SD + data yang baru diukur) ---
+  // --- Tahap 2: kirim (antrean SD, atau data langsung bila SD tidak terpasang) ---
   if (cfgConfigured()) {
     if (!wifiUp) wifiUp = wifiConnect();
     if (wifiUp) {
@@ -106,11 +119,7 @@ void runCycle(bool manual) {
     }
   }
   g_pendingCache = pendingCount();
-
-  // Jadwal berikutnya dihitung dari awal siklus; bila jam belum valid, timer tetap penuh.
-  const uint32_t e = nowEpoch();
-  const uint32_t elapsedS = (millis() - startMs) / 1000;
-  g_nextDue = e ? (e > elapsedS ? e - elapsedS : e) + cfg.intervalS : 0;
+  scheduleNextCycle(startMs);
 }
 
 static void deepSleepNow() {
@@ -126,7 +135,7 @@ static void deepSleepNow() {
   railsOff();
   rail5v(false);
   if (sdOk) SD.end();
-  waitRelease(PIN_BTN_MEAS);                           // tombol masih ditekan akan membangunkan seketika
+  waitRelease(PIN_BTN_MEAS);                           // tombol yang masih ditekan membangunkan seketika
   waitRelease(PIN_BTN_LCD);
   holdPinsForSleep();
   esp_sleep_enable_timer_wakeup((uint64_t)sleepS * 1000000ULL);
@@ -146,38 +155,38 @@ void setup() {
   rtcOk = rtc.begin();
   cfgLoad();
   sdInit();
-  linkBegin();
+  Bridge::begin();
 
   const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
   const bool ext1 = cause == ESP_SLEEP_WAKEUP_EXT1;
   const uint64_t mask = ext1 ? esp_sleep_get_ext1_wakeup_status() : 0;
-  const bool btnMeas = mask & (1ULL << PIN_BTN_MEAS);
-  const bool btnLcd = mask & (1ULL << PIN_BTN_LCD);
-  const bool coldBoot = (cause == ESP_SLEEP_WAKEUP_UNDEFINED);
-  (void)coldBoot;                                      // hanya dipakai bila USE_AP_BTN_HOLD 1
-  Serial.printf("[boot] AirTracking controller fw %s, wake=%d, rtc=%d, sd=%d, cfg=%d\n",
+  const bool btnMeas = (mask & (1ULL << PIN_BTN_MEAS)) != 0;
+  const bool btnLcd = (mask & (1ULL << PIN_BTN_LCD)) != 0;
+  const bool coldBoot = cause == ESP_SLEEP_WAKEUP_UNDEFINED;
+  Serial.printf("[boot] Airtracking controller fw %s, wake=%d, rtc=%d, sd=%d, cfg=%d\n",
                 FW_VERSION, (int)cause, rtcOk, sdOk, cfgConfigured());
 
   // ----- Mode AP? -----
   bool apRan = false;
-  bool afterSwitchAp = false;                          // AP switch baru selesai: langsung ukur & kirim
+  bool runAfterAp = false;                             // AP switch baru selesai: langsung ukur & kirim
   const bool sw = apSwitchOn();
   if (!sw) g_apSwLatch = false;                        // switch sudah OFF: AP switch boleh dibuka lagi
 
   if (sw && !g_apSwLatch) {
-    const bool off = runApMode(AP_SWITCH_IDLE_MS, false, true);   // AP selama switch ON
-    if (!off) g_apSwLatch = true;                      // idle, switch masih ON: jangan buka AP tiap bangun
-    apRan = afterSwitchAp = true;
+    const bool switchOff = apMode.run(AP_SWITCH_IDLE_MS, false, true);
+    if (!switchOff) g_apSwLatch = true;                // idle, switch masih ON: jangan buka AP tiap bangun
+    apRan = true;
+    runAfterAp = switchOff;
   } else if (!cfgConfigured()) {
-    runApMode(AP_IDLE_MS, true);                       // belum disetel: tetap AP sampai disimpan (lalu restart)
+    apMode.run(AP_IDLE_MS, true);                      // belum disetel: AP terus sampai disimpan (lalu restart)
     apRan = true;
 #if USE_AP_BTN_HOLD
   } else if ((btnMeas || (coldBoot && btn(PIN_BTN_MEAS))) && heldFor(PIN_BTN_MEAS, BTN_AP_HOLD_MS)) {
-    runApMode(AP_IDLE_MS, false);                      // cadangan: tombol ukur ditahan 3 detik
+    apMode.run(AP_IDLE_MS, false);                     // cadangan: tombol UKUR ditahan 3 detik
     apRan = true;
 #endif
   } else if (g_failCount >= AP_FALLBACK_FAILS) {
-    runApMode(AP_FALLBACK_MS, false);                  // WiFi gagal berulang: beri kesempatan setup ulang
+    apMode.run(AP_FALLBACK_MS, false);                 // WiFi gagal berulang: beri kesempatan setup ulang
     g_failCount = 0;
     apRan = true;
   }
@@ -185,13 +194,14 @@ void setup() {
   if (btnLcd && !apRan) lcdSession();
 
   const uint32_t now = nowEpoch();
-  const bool due = !ext1 || btnMeas || (now && g_nextDue && now >= g_nextDue) || afterSwitchAp;
-  if (due && (!apRan || afterSwitchAp)) runCycle(btnMeas || afterSwitchAp);
+  const bool scheduled = now && g_nextDue && now >= g_nextDue;
+  const bool due = !ext1 || btnMeas || scheduled || runAfterAp;
+  if (due && (!apRan || runAfterAp)) runCycle(btnMeas || runAfterAp);
 
-  // Switch AP di-ON-kan saat siklus ukur/kirim berjalan: buka AP sekarang, bukan menunggu bangun berikutnya.
+  // Switch AP dinyalakan saat siklus ukur/kirim berjalan: buka AP sekarang, bukan menunggu bangun berikutnya.
   if (!g_apSwLatch && apSwitchOn()) {
-    const bool off = runApMode(AP_SWITCH_IDLE_MS, false, true);
-    if (!off) g_apSwLatch = true;
+    const bool switchOff = apMode.run(AP_SWITCH_IDLE_MS, false, true);
+    if (!switchOff) g_apSwLatch = true;
     else if (cfgConfigured()) runCycle(true);
   }
 

@@ -40,7 +40,7 @@ at 1440 × 960 and phone app at 390 × 844, light and dark.
 | --- | --- |
 | ![Desktop overview](screenshots/desktop-overview.png) | ![Phone overview](screenshots/phone-overview.png) |
 | `desktop-overview.png`, `desktop-insights.png`, `desktop-map.png`, `desktop-stations.png`, `desktop-alerts.png`, `desktop-overview-dark.png` | `phone-overview.png`, `phone-insights.png`, `phone-map.png`, `phone-alerts.png`, `phone-more-sheet.png`, `phone-overview-dark.png` |
-| `desktop-login.png`, `desktop-settings-stations.png`, `desktop-settings-networks.png`, `desktop-settings-map.png`, `desktop-settings-esp.png`, `desktop-settings-access.png` | `phone-login.png`, `phone-settings-stations.png`, `phone-settings-networks.png`, `phone-settings-map.png`, `phone-settings-esp.png`, `phone-settings-access.png` |
+| `desktop-login.png`, `tablet-login.png`, `desktop-loader.png`, `desktop-loader-dark.png`, `desktop-settings-stations.png`, `desktop-settings-networks.png`, `desktop-settings-map.png`, `desktop-settings-esp.png`, `desktop-settings-access.png` | `phone-login.png`, `phone-loader.png`, `phone-settings-stations.png`, `phone-settings-networks.png`, `phone-settings-map.png`, `phone-settings-esp.png`, `phone-settings-access.png` |
 
 ## Brand
 
@@ -93,8 +93,8 @@ on phones the brand tile presses in on tap.
 | --- | --- |
 | **Overview** | Station chips, water-quality score gauge, hero chart (up to 24 hourly bars; DO / pH / Turbidity tabs), active alerts, six parameter cards with 24-hour sparklines, 30-day trend chart (7 / 14 / 30 days, all six parameters, hover + touch tooltip), “ahead of last season” insight card, sampling-consistency ticks, recent measurements table and station quick list. |
 | **Insights** | Water-quality index gauge, insight card, sampling consistency, sampling volume per day, rule-based quality outlook (“Run prediction”), station compliance bars and the 7 / 30-day averages table. |
-| **Live map** | Real Esri satellite / street basemaps of Kota Malang, four station pins placed from their coordinates, zoom in / out / reset, selected-station card, searchable station sheet. Pins are not hard-coded to pixels: the map is fitted to the frame and pins are positioned by lat/lng. |
-| **Stations** | Stat strip (stations, attention, battery, SD queue) and four device cards with the latest six readings, battery, firmware, coordinates, calibration note, CSV export and “Open station”. |
+| **Live map** | Real Esri satellite / street basemaps of Kota Malang, one pin per station placed from its coordinates, zoom in / out / reset, selected-station card, searchable station sheet. Pins are not hard-coded to pixels: the map is fitted to the frame and pins are positioned by lat/lng, so adding or removing a station adds or removes its pin. |
+| **Stations** | Stat strip (stations, attention, battery, SD queue) and one device card per station with the latest six readings, battery, firmware, coordinates, calibration note, CSV export and “Open station”. Counts, chips and cards follow the station list in Settings. |
 | **Alerts** | Filter chips (All / Out of range / Watch), alert cards that jump to that station + parameter trend, and a normal-ranges reference panel. |
 | **Settings** | `#/settings` — tabbed workspace (see below): Stations, Networks, Live map, ESP credentials, and Access (admins only). |
 
@@ -105,7 +105,7 @@ the **More** sheet. Who sees what depends on the signed-in role.
 
 | Tab | What it controls |
 | --- | --- |
-| **Stations** | Rename and re-coordinate the four DemoSeeder stations (`AIR-01` … `AIR-04`), set battery/pin notes, and toggle which WiFi profiles each station may use. Names and pins update the dashboard immediately. |
+| **Stations** | Add stations (auto `AIR-XX` id, name, location, token, coordinates, 1–50 supported) and delete them with an inline confirm (the last remaining station cannot be deleted). Every card can rename or re-coordinate its station, set battery/pin notes, and toggle which WiFi profiles it may use. Names, counts, rollups and map pins update the dashboard immediately. |
 | **Networks** | WiFi profile library for sites with **many networks**: SSID, password, security (WPA2 / WPA3 / open), band, hidden flag, note, priority order, and assigned stations. Add, edit, delete (with confirm), reorder priority, search/filter, and reveal passwords. The explainer describes the intended failover order; the bundled ESP32 firmware still stores a single SSID (`cfg.ssid`), so multi-SSID failover needs a `WiFiMulti` firmware update. Long lists show 12 rows at a time with a **Show all** button. |
 | **Live map** | Default live-map style (satellite / street), default zoom, station-label toggle, and the latitude/longitude of each station inside the Kota Malang bounds (lat −8.0 … −7.906, lng 112.585 … 112.6535). Out-of-bounds values are rejected inline; a reset button restores the DemoSeeder coordinates. |
 | **ESP credentials** | Ingest endpoint (URL, HTTP/MQTT, interval 60–86400 s, MQTT topic pattern) and a per-station ingest key (`atk_…`) that can be revealed, copied or rotated (with confirm). Each card includes a firmware JSON snippet that never contains the key or WiFi password. Rotating a key here is separate from the Laravel device hash. |
@@ -153,26 +153,35 @@ trend range and map style, and `prefers-reduced-motion` support.
 
 ## Loading micro-interaction
 
-On a full page load the app plays a short brand boot sequence: the two facets
-of the mark settle in separately, the wordmark and descriptor reveal, a water
-ripple and progress line complete, then the blue-white curtain lifts to the
-dashboard. The overlay is only shown on first paint — hash navigation between
-views never replays it.
+On a full page load the app plays a brand boot sequence (≈5.2 s): the blue
+logo tile fades in above the `airtracking` wordmark, then a liquid wave rises
+inside the clipped letters from bottom to top while the percentage counter and
+meter fill from 0 to 100%. At 3.5 s the word is fully white, the counter holds
+briefly, then the word zooms ~5× and fades as the loader fades out to reveal the
+dashboard or login screen.
 
-- **No-JS safe.** A tiny inline script in `<head>` adds `booting` to `<html>`
-  before first paint and arms a ~3.6 s fallback timer that reveals the app even
+- **White and dark screens.** The canvas follows the theme: light mode uses a
+  white/ice background with brand-blue liquid (`#55A6FF` → `#2D8CFF`); dark mode
+  uses a midnight-navy background with white liquid. Both keep the same logo
+  tile, tagline and meter.
+- **Timeline** — driven by `requestAnimationFrame` (elapsed time via
+  `Date.now()`): 0–0.4 s logo + wordmark fade in; 0.4–3.5 s wave fill + counter;
+  3.5–4.1 s hold; 4.1–5.25 s zoom and fade. When finished, `#boot` is removed
+  from the DOM and `html.booting` is cleared.
+- **No stale copy.** The loader carries no station-count or sync text, so it
+  stays valid as stations are added or removed. The login intro and station
+  count update from the live station list.
+- **Reduced motion.** With `prefers-reduced-motion: reduce` the loader shows the
+  fully filled word, logo and 100% statically for 1 s, then fades out briefly —
+  no wave sweep and no zoom.
+- **Skip and safety net.** A click, tap or key press after the first 0.45 s
+  skips straight to the app. A tiny inline `<head>` script adds `booting` before
+  first paint and arms a 6.8 s fallback timer that calls the same finish routine
   if the main bundle fails to load.
-- **Skippable.** A click, tap or key press after the first beat lifts the
-  curtain immediately; normal completion happens as soon as the document and
-  fonts are ready (minimum 1.8 s of choreography).
-- **Reduced motion.** When `prefers-reduced-motion: reduce` is set, the splash
-  is not armed at all and the dashboard paints straight away.
-- **Cheap.** Everything animates on the compositor (`transform`, `opacity`,
-  `filter`); the overlay is removed from the DOM flow after it lifts.
 
 The markup is at the top of `index.html`, the styles sit under “BRAND BOOT
-LOADER” in `assets/css/app.css`, and the completion/skip logic is in `initBoot`
-in `assets/js/app.js`.
+LOADER” in `assets/css/app.css`, and the timeline lives in `initBoot` /
+`finishBoot` in `assets/js/app.js`.
 
 ## Tab micro-interactions
 

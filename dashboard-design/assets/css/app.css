@@ -905,108 +905,92 @@ code { font-family: var(--sans); font-size: .9em; background: var(--card-2); bor
 .tip.is-on { opacity: 1; }
 
 /* ==========================================================================
-   BRAND BOOT LOADER — logo splash on first paint
+   BRAND BOOT LOADER — wave-fill wordmark on first paint
+   Wordmark + counter + bar fill for 3.5s, a short hold, then the word zooms
+   ~5x while the curtain fades out (requestAnimationFrame timeline in app.js).
    Enabled only while <html class="booting"> (set synchronously in <head>).
    ========================================================================== */
-html.booting { overflow: hidden; scrollbar-gutter: stable; }
+html.booting { overflow: hidden; }
 
 .boot { display: none; }
-html.booting .boot {
-  position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; overflow: hidden;
-  background: var(--boot-bg); color: var(--boot-air);
-  transform: translateY(0); border-radius: 0;
-  transition: transform .7s cubic-bezier(.76, 0, .24, 1), border-radius .7s cubic-bezier(.76, 0, .24, 1);
-  will-change: transform;
-}
-html.booting .boot.is-leaving { transform: translateY(-101%); border-bottom-left-radius: 46px; border-bottom-right-radius: 46px; }
 
-.boot, [data-theme="dark"] .boot {
-  --boot-bg: linear-gradient(180deg, #F7FBFF 0%, #EAF4FE 52%, #DCECFB 100%);
-  --boot-crest: #0B5CFF; --boot-fold: #66C0FF; --boot-air: #0A1F44; --boot-word: #0B5CFF; --boot-tag: #0B5CFF;
-  --boot-ring: rgba(11, 92, 255, .3); --boot-track: rgba(11, 92, 255, .13); --boot-status: #56708C;
-  --boot-wave-1: rgba(11, 92, 255, .07); --boot-wave-2: rgba(56, 160, 255, .1);
+/* Light screen = white canvas with brand-blue liquid; dark screen = midnight with white liquid. */
+.boot {
+  --boot-bg: radial-gradient(90% 80% at 84% 6%, #E8F3FF 0%, rgba(232, 243, 255, 0) 58%), radial-gradient(70% 60% at 8% 100%, #F3F6F9 0%, rgba(243, 246, 249, 0) 62%), #FFFFFF;
+  --boot-orb-fill: rgba(45, 140, 255, .14);
+  --boot-dim: #DCE7F5;
+  --boot-ink: #1A1D1F;
+  --boot-muted: #7A869A;
+  --boot-track: #E2E8F0;
+  --boot-wave-a: #55A6FF;
+  --boot-wave-b: #2D8CFF;
+  --boot-bar: linear-gradient(90deg, #8CC7FF, #2D8CFF);
+  --boot-glow: rgba(45, 140, 255, .35);
+  --boot-tide-1: rgba(45, 140, 255, .10);
+  --boot-tide-2: rgba(11, 92, 255, .06);
 }
 [data-theme="dark"] .boot {
-  --boot-bg: linear-gradient(180deg, #0A1E35 0%, #07172B 55%, #05101F 100%);
-  --boot-crest: #FFFFFF; --boot-fold: #7CC8FF; --boot-air: #FFFFFF; --boot-word: #7CC8FF; --boot-tag: #9DD8FF;
-  --boot-ring: rgba(102, 192, 255, .32); --boot-track: rgba(255, 255, 255, .13); --boot-status: #8AA2BD;
-  --boot-wave-1: rgba(56, 160, 255, .12); --boot-wave-2: rgba(18, 110, 230, .18);
+  --boot-bg: radial-gradient(120% 90% at 78% 12%, rgba(56, 168, 255, .30) 0%, rgba(56, 168, 255, 0) 46%), radial-gradient(100% 90% at 12% 96%, rgba(11, 92, 255, .24) 0%, rgba(11, 92, 255, 0) 52%), linear-gradient(160deg, #04101F 0%, #071A33 52%, #0B2A55 100%);
+  --boot-orb-fill: rgba(102, 192, 255, .18);
+  --boot-dim: rgba(255, 255, 255, .16);
+  --boot-ink: #FFFFFF;
+  --boot-muted: rgba(215, 236, 255, .78);
+  --boot-track: rgba(255, 255, 255, .16);
+  --boot-wave-a: #FFFFFF;
+  --boot-wave-b: #D9EEFF;
+  --boot-bar: linear-gradient(90deg, rgba(255, 255, 255, .78), #FFFFFF);
+  --boot-glow: rgba(255, 255, 255, .5);
+  --boot-tide-1: rgba(56, 168, 255, .16);
+  --boot-tide-2: rgba(11, 92, 255, .20);
 }
+html.booting .boot {
+  position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; background: var(--boot-bg); color: var(--boot-ink); opacity: 1;
+  transition: opacity .32s ease;
+}
+html.booting .boot.is-leaving { opacity: 0; }
 
 .boot-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.boot-orb { position: absolute; border-radius: 50%; opacity: 0; animation: boot-orb .95s cubic-bezier(.2, .7, .2, 1) both; }
-.boot-orb-a { width: 64vmin; height: 64vmin; right: -16vmin; top: -22vmin; background: radial-gradient(circle closest-side at 50% 50%, rgba(11, 92, 255, .24), rgba(56, 160, 255, .09) 52%, rgba(56, 160, 255, 0) 100%); animation-delay: .05s; }
-.boot-orb-b { width: 72vmin; height: 72vmin; left: -24vmin; bottom: -28vmin; background: radial-gradient(circle closest-side at 50% 50%, rgba(102, 192, 255, .34), rgba(102, 192, 255, .11) 48%, rgba(102, 192, 255, 0) 100%); animation-delay: .18s; }
-[data-theme="dark"] .boot-orb-a { background: radial-gradient(circle closest-side at 50% 50%, rgba(24, 132, 255, .36), rgba(24, 132, 255, .1) 52%, rgba(24, 132, 255, 0) 100%); }
-[data-theme="dark"] .boot-orb-b { background: radial-gradient(circle closest-side at 50% 50%, rgba(56, 180, 255, .22), rgba(56, 180, 255, .07) 48%, rgba(56, 180, 255, 0) 100%); }
+.boot-orb { position: absolute; border-radius: 50%; background: radial-gradient(circle closest-side, var(--boot-orb-fill), transparent 72%); will-change: transform, opacity; animation: boot-orb 14s ease-in-out infinite alternate; }
+.boot-orb-a { width: 72vmin; height: 72vmin; right: -24vmin; top: -28vmin; }
+.boot-orb-b { width: 80vmin; height: 80vmin; left: -28vmin; bottom: -36vmin; opacity: .8; animation-duration: 19s; animation-direction: alternate-reverse; }
+.boot-tide { position: absolute; left: 0; right: 0; bottom: -2px; height: clamp(84px, 17vh, 170px); overflow: hidden; }
+.boot-wave { position: absolute; left: 0; bottom: 0; width: 300%; height: 100%; will-change: transform; }
+.boot-wave.wv1 { animation: boot-sway 18s linear infinite; }
+.boot-wave.wv2 { animation: boot-sway 26s linear infinite reverse; opacity: .85; }
+.boot-stop-a { stop-color: var(--boot-wave-a); }
+.boot-stop-b { stop-color: var(--boot-wave-b); }
 
-.boot-tide { position: absolute; left: 0; right: 0; bottom: 0; height: 34vh; min-height: 190px; pointer-events: none; animation: boot-tide 1.3s cubic-bezier(.22, .8, .24, 1) .24s both; }
-.boot-wave { position: absolute; bottom: -2px; left: 0; width: 300%; height: 100%; display: block; }
-.boot-wave.wv1 { animation: boot-sway 11s linear infinite; }
-.boot-wave.wv2 { animation: boot-sway 8s linear infinite reverse; opacity: .85; }
+@keyframes boot-orb {
+  from { transform: translate3d(0, 0, 0) scale(1); opacity: .8; }
+  to { transform: translate3d(-4vmin, 3.5vmin, 0) scale(1.08); opacity: 1; }
+}
 
-.boot-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; will-change: transform, opacity; }
-html.booting .boot.is-leaving .boot-core { opacity: 0; transform: translateY(-20px) scale(.96); transition: opacity .3s ease, transform .55s cubic-bezier(.4, 0, .2, 1); }
+.boot-artwrap { position: relative; z-index: 1; width: min(86vw, 560px); opacity: 0; transform-origin: 50% 48%; will-change: transform, opacity; }
+.boot-art { display: block; width: 100%; height: auto; overflow: visible; }
+.boot-svgword { font-family: var(--display); font-size: 100px; font-weight: 800; letter-spacing: -.02em; }
+.boot-svgword-dim { fill: var(--boot-dim); }
 
-.boot-mark { position: relative; width: 96px; height: 96px; display: grid; place-items: center; margin-bottom: 26px; }
-.boot-mark svg { position: relative; z-index: 2; width: 100%; height: 100%; display: block; overflow: visible; }
-.boot-ring { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 1.5px solid var(--boot-ring); opacity: 0; pointer-events: none; animation: boot-ripple 1.9s cubic-bezier(.2, .55, .3, 1) .5s infinite; }
-.boot-ring-2 { animation-delay: 1.02s; }
-.boot-facet { transform-box: fill-box; transform-origin: 50% 55%; }
-.boot-facet-main { animation: boot-crest .86s cubic-bezier(.2, .9, .24, 1.16) both; }
-.boot-facet-fold { animation: boot-fold .86s cubic-bezier(.2, .9, .24, 1.16) .16s both; }
-.boot-glint { opacity: 0; animation: boot-glint .74s cubic-bezier(.42, 0, .2, 1) .64s both; }
+.boot-logo { position: relative; z-index: 1; width: clamp(52px, 7.4vmin, 68px); height: clamp(52px, 7.4vmin, 68px); margin-bottom: clamp(4px, 1.6vh, 18px); border-radius: clamp(17px, 2.4vmin, 22px); display: grid; place-items: center; background: var(--brand-grad); --logo-main: #FFFFFF; --logo-fold: #9DD8FF; box-shadow: 0 20px 40px -18px rgba(11, 92, 255, .65), inset 0 1px 0 rgba(255, 255, 255, .35); opacity: 0; will-change: opacity; }
+.boot-logo svg { width: 56%; height: 56%; display: block; }
+.boot-meta { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: clamp(10px, 3vh, 26px); opacity: 0; transform: translateY(6px); transition: opacity .28s ease, transform .28s ease; }
+.boot-meta.is-in { opacity: 1; transform: none; }
+.boot-meta.is-hidden { opacity: 0; transform: translateY(-6px); }
+.boot.is-reduce .boot-meta { display: none; }
+.boot.is-reduce .boot-logo { opacity: 1; }
+.boot-tagline { font-family: var(--display); font-size: 10.5px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: var(--boot-muted); }
+.boot-meter { width: clamp(160px, 34vw, 230px); height: 4px; border-radius: 99px; background: var(--boot-track); overflow: hidden; }
+.boot-meter-fill { display: block; height: 100%; border-radius: inherit; background: var(--boot-bar); transform-origin: 0 50%; transform: scaleX(0); box-shadow: 0 0 14px var(--boot-glow); }
+.boot-readout { display: flex; align-items: baseline; gap: 10px; font-size: 12px; color: var(--boot-muted); }
+.boot-status { letter-spacing: .02em; }
+.boot-percent { font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--boot-ink); font-variant-numeric: tabular-nums; min-width: 3.2ch; text-align: right; }
 
-.boot-word { display: flex; align-items: baseline; margin-right: -.055em; font-family: var(--display); font-size: 48px; font-weight: 800; letter-spacing: -.055em; line-height: 1; white-space: nowrap; }
-.boot-word i { display: inline-block; font-style: normal; opacity: 0; animation: boot-letter .66s cubic-bezier(.2, .8, .25, 1.1) both; }
-.boot-air i { color: var(--boot-air); }
-.boot-tracking i { color: var(--boot-word); }
-.boot-air i:nth-child(1) { animation-delay: .28s; }
-.boot-air i:nth-child(2) { animation-delay: .32s; }
-.boot-air i:nth-child(3) { animation-delay: .36s; }
-.boot-tracking i:nth-child(1) { animation-delay: .42s; }
-.boot-tracking i:nth-child(2) { animation-delay: .46s; }
-.boot-tracking i:nth-child(3) { animation-delay: .5s; }
-.boot-tracking i:nth-child(4) { animation-delay: .54s; }
-.boot-tracking i:nth-child(5) { animation-delay: .58s; }
-.boot-tracking i:nth-child(6) { animation-delay: .62s; }
-.boot-tracking i:nth-child(7) { animation-delay: .66s; }
-.boot-tracking i:nth-child(8) { animation-delay: .7s; }
-
-.boot-tag { margin-top: 11px; margin-right: -.2em; font-family: var(--display); font-size: 9.5px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--boot-tag); opacity: 0; animation: boot-tag .62s cubic-bezier(.2, .75, .25, 1) .8s both; }
-
-.boot-meter { position: relative; width: 184px; height: 4px; margin-top: 28px; border-radius: 99px; background: var(--boot-track); overflow: hidden; opacity: 0; animation: boot-fade .3s ease .26s both; }
-.boot-meter-fill { position: absolute; inset: 0; border-radius: inherit; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #0B5CFF 0%, #1F8FFF 52%, #66C0FF 100%); box-shadow: 0 0 12px rgba(56, 168, 255, .55); animation: boot-meter 1.22s cubic-bezier(.5, .05, .2, 1) .3s both; }
-.boot-meter-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .7) 50%, rgba(255, 255, 255, 0) 100%); transform: translateX(-100%); animation: boot-sheen .9s ease-in-out .86s both; }
-[data-theme="dark"] .boot-meter-fill { background: linear-gradient(90deg, #1C7CE8 0%, #38A8FF 55%, #8FD3FF 100%); }
-
-.boot-status { display: inline-flex; align-items: center; gap: 7px; min-height: 17px; margin-top: 13px; font-size: 11.5px; font-weight: 500; letter-spacing: .01em; color: var(--boot-status); opacity: 0; animation: boot-fade .4s ease .44s both; }
-.boot-status > span:last-child { display: inline-block; transition: opacity .16s ease, transform .16s ease; }
-.boot-status.is-swap > span:last-child { opacity: 0; transform: translateY(3px); }
-.boot-status-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--boot-word); box-shadow: 0 0 0 3px var(--boot-ring); animation: pulse 1.6s ease-in-out infinite; }
-
-@keyframes boot-orb { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
-@keyframes boot-tide { from { transform: translateY(102%); } to { transform: translateY(0); } }
 @keyframes boot-sway { from { transform: translateX(0); } to { transform: translateX(-33.333%); } }
-@keyframes boot-crest { 0% { opacity: 0; transform: translateY(-30px) scale(.84); } 58% { opacity: 1; } 100% { opacity: 1; transform: none; } }
-@keyframes boot-fold { 0% { opacity: 0; transform: translateY(26px) scale(.82); } 62% { opacity: 1; } 100% { opacity: 1; transform: none; } }
-@keyframes boot-ripple { 0% { transform: scale(.68); opacity: 0; } 12% { opacity: .85; } 100% { transform: scale(2.1); opacity: 0; } }
-@keyframes boot-glint { 0% { transform: translateX(-12px) skewX(-22deg); opacity: 0; } 22% { opacity: 1; } 78% { opacity: 1; } 100% { transform: translateX(112px) skewX(-22deg); opacity: 0; } }
-@keyframes boot-letter { 0% { opacity: 0; transform: translateY(16px) rotate(4deg) scale(.94); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: blur(0); } }
-@keyframes boot-tag { 0% { opacity: 0; letter-spacing: .04em; transform: translateY(5px); } 100% { opacity: 1; letter-spacing: .2em; transform: none; } }
-@keyframes boot-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes boot-meter { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes boot-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 @media (max-width: 520px) {
-  .boot-word { font-size: 40px; }
-  .boot-mark { width: 84px; height: 84px; margin-bottom: 22px; }
-  .boot-ring { width: 84px; height: 84px; margin: -42px 0 0 -42px; }
-  .boot-tag { font-size: 8.5px; }
-  .boot-tide { height: 30vh; min-height: 160px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html.booting .boot { display: none; }
+  .boot-artwrap { width: min(90vw, 420px); }
+  .boot-meta { margin-top: 14px; gap: 10px; }
+  .boot-tagline { font-size: 9px; letter-spacing: .24em; }
 }
 
 /* ==========================================================================
@@ -1546,6 +1530,13 @@ button.pick-chip:disabled, .pick-chip:has(input:disabled) { opacity: .7; cursor:
 .net-empty { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--warn-ink); }
 .net-empty .ic { width: 14px; height: 14px; }
 .st-card .set-form { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--line); }
+.stc-tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.st-list-head { margin: 4px 0 12px; }
+.st-list-head .card-title { margin-bottom: 0; }
+.st-add-form { padding: 20px 22px; background: var(--brand-wash-2); border: 1px solid var(--brand-line); animation: rise .3s cubic-bezier(.2, .7, .2, 1) both; }
+.st-add-form .form-grid { margin-top: 14px; }
+.st-add-form .set-card-head { align-items: flex-start; }
+.st-add-form code { padding: 1px 6px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); font-size: .92em; }
 
 /* networks tab */
 .how-card .set-desc { max-width: 84ch; }

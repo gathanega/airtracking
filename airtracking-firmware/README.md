@@ -92,6 +92,20 @@ timer / tombol ──► CONTROLLER (bangun)
 - Data yang ditolak server dengan 422 (nilai di luar batas fisik) dipindah ke `/rejected.ndjson` agar tidak menyumbat antrean.
   Jawaban 401 (credential salah) membiarkan data tetap di SD.
 
+**Struktur logika (controller):**
+
+- `node_link.h` — namespace `Bridge`: satu-satunya pemilik `Serial2`. Berisi `begin/drain/send/readLine`,
+  `request()` (kirim perintah JSON, tunggu balasan ber-`"ok"`), `wake()` (ping → pulsa WAKE maks. 3×),
+  `setHold()`, `sleep()`, `session()` (rail ON → wake → hold → perintah → tidur bila bukan hold → rail OFF),
+  `quick()` (perintah cepat saat mode AP) dan `measure()` (parse `NodeReading`). Error dikembalikan sebagai
+  string Indonesia yang sama untuk Serial maupun halaman AP.
+- `ap_mode.h` — class `ApMode`: `run(idleMs, forever, bySwitch)` memegang `WebServer` + `DNSServer`, sandi AP
+  unik per alat dari NVS, token sesi acak (`X-Air-Token` wajib untuk semua POST), route `/api/*`, captive portal,
+  dan restart tertunda setelah simpan konfigurasi.
+- `controller.ino` — siklus hidup: `setup()` memilih mode AP (switch / belum terkonfigurasi / fallback gagal WiFi),
+  `runCycle()` mengukur → arsip SD + antrean → WiFi → `flushPending()`, `scheduleNextCycle()` menghitung jadwal
+  dari awal siklus, `deepSleepNow()` mengatur timer + ext1 wake (tombol UKUR/LCD).
+
 ## Format data (sama dengan web)
 
 ```json
@@ -195,14 +209,14 @@ Diuji pada 2026-12-23 dengan `arduino-cli 1.6.1`, core **esp32:esp32 3.3.12**, b
 
 | Sketch | Flash terpakai | RAM global | Hasil |
 |---|---|---|---|
-| `controller` | 1.255.428 / 1.310.720 byte (**95%**) | 51.784 / 327.680 byte (15%) | **OK** |
+| `controller` | 1.255.344 / 1.310.720 byte (**95%**) | 51.760 / 327.680 byte (15%) | **OK** |
 | `sensor_node` | 337.120 / 1.310.720 byte (25%) | 23.836 / 327.680 byte (7%) | **OK** |
 
 Tidak ada error atau warning dari kode proyek. Warning yang muncul hanya dari library pihak ketiga
 (`LiquidCrystal I2C` memakai konstanta `B00000001` yang deprecated, `OneWire` punya `#undef` dengan token tambahan,
 dan `driver/gpio.h` dari core ESP32).
 
-> **Perhatian:** `controller` sudah memakai **92% flash** pada skema partisi bawaan. Sebelum menambah fitur besar
+> **Perhatian:** `controller` sudah memakai **95% flash** pada skema partisi bawaan. Sebelum menambah fitur besar
 > (OTA, downlink, dll.) pilih skema partisi yang lebih besar atau set `USE_MQTT 0` bila MQTT tidak dipakai.
 
 Perintah yang dipakai (jalankan dari folder `airtracking-firmware/`):
@@ -220,8 +234,8 @@ node check-ap-page.js    # ap_page.html harus identik dengan controller/ap_page.
 JavaScript halaman AP (satu blok `<script>`, ±22,8 KB) juga lolos `node --check`.
 
 `controller/protocol.h` dan `sensor_node/protocol.h` juga sudah dicek identik (SHA-256 sama). Varian **`USE_DO 1`**
-(jalur sensor DO fase 2) untuk kedua sketch juga berhasil dikompilasi: controller 1.255.424 byte (95%), sensor node
-338.776 byte (25%).
+(jalur sensor DO fase 2) memakai jalur kode yang sama di `sensor_node.ino` dan `controller/config.h`; kompilasi ulang
+dengan `USE_DO 1` sebelum flashing bila sensor DO dipasang.
 
 ## Checklist uji bench (wajib dijalankan di hardware)
 

@@ -11,7 +11,7 @@ if (!match) {
   console.error('GAGAL: literal R"rawliteral(...)" tidak ditemukan di controller/ap_page.h');
   process.exit(1);
 }
-if (match[1] !== html) {
+if (match[1].replace(/\r\n/g, '\n') !== html) {
   console.error('GAGAL: ap_page.html dan controller/ap_page.h berbeda. Jalankan: node sync-ap-page.js');
   process.exit(1);
 }

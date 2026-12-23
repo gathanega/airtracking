@@ -15,6 +15,7 @@
 
   var ui = {
     tab: 'stations',
+    addingStation: false, confirmStationDel: null,
     netEdit: null, netQuery: '', netShowAll: false, netReveal: {}, confirmNetDel: null,
     secretReveal: {}, tokReveal: {}, confirmTok: null,
     users: null, usersLoading: false, usersError: null, confirmUserDel: null
@@ -122,11 +123,18 @@
       return '<button type="button" class="pick-chip' + (on ? ' is-on' : '') + '" data-set-act="toggle-net" data-net="' + esc(n.id) + '" data-station="' + esc(s.id) + '" aria-pressed="' + on + '"' + dis() + '>' +
         (on ? ic('check') : '') + '<span class="nt-rank">#' + n.priority + '</span>' + esc(n.ssid) + '</button>';
     }).join('') || '<span class="muted small">No networks yet — add WiFi profiles in the Networks tab.</span>';
+    var canDelete = canEdit() && S.get().stations.length > 1;
+    var confirm = ui.confirmStationDel === s.id
+      ? '<div class="confirm-bar">' + ic('alert') + '<span>Delete <strong>' + esc(s.name) + '</strong> (' + esc(s.id) + ')? Its readings, alerts and network assignments are removed from every view.</span><button type="button" class="btn btn-danger btn-sm" data-set-act="station-del-confirm" data-id="' + esc(s.id) + '">' + ic('trash') + 'Delete station</button><button type="button" class="btn btn-ghost btn-sm" data-set-act="station-del-cancel">Cancel</button></div>'
+      : '';
     return '<article class="card st-card" data-station-card="' + esc(s.id) + '">' +
       '<div class="stc-head">' +
         '<div class="stc-idwrap"><span class="stc-id">' + esc(s.id) + '</span><div><h3>' + esc(s.name) + '</h3><p>' + esc(s.loc || '—') + ' · ' + esc(s.kind || 'Station') + ' · ' + esc(s.place || 'Kota Malang') + '</p></div></div>' +
-        '<span class="pill pill-ok"><span class="pill-sym" aria-hidden="true">●</span>Reporting</span>' +
+        '<div class="stc-tools"><span class="pill pill-ok"><span class="pill-sym" aria-hidden="true">●</span>Reporting</span>' +
+          (canEdit() ? '<button type="button" class="btn-icon is-danger" data-set-act="station-del" data-id="' + esc(s.id) + '" aria-label="Delete station ' + esc(s.name) + '" title="Delete station"' + (canDelete ? '' : ' disabled') + '>' + ic('trash') + '</button>' : '') +
+        '</div>' +
       '</div>' +
+      confirm +
       '<div class="stc-nets"><span class="stc-nets-label">' + ic('wifi') + 'WiFi failover order</span><div class="stc-net-tags">' + tags + '</div></div>' +
       '<div class="stc-assign"><span class="stc-nets-label">' + ic('sliders') + 'Assign to network</span><div class="pick-chips">' + netChips + '</div></div>' +
       '<form class="set-form" data-set-form="station" data-id="' + esc(s.id) + '" novalidate>' +
@@ -145,9 +153,33 @@
       '</form>' +
     '</article>';
   }
+  function stationAddForm() {
+    var id = S.nextStationId(), pt = D.suggestPoint(S.get().stations.length + 1);
+    return '<form class="card st-add-form set-form" data-set-form="station-new" novalidate>' +
+      '<div class="set-card-head"><div><span class="card-kicker">' + ic('plus') + 'New station</span><h2 class="card-title">Add monitoring station</h2>' +
+        '<p class="set-desc">Station ID <code>' + esc(id) + '</code> is assigned automatically. A 30-day deterministic reading history, alerts and scores are generated as soon as you save.</p></div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-set-act="station-add-cancel">' + ic('close') + 'Cancel</button></div>' +
+      '<div class="form-grid cols-4">' +
+        field('Station name', 'name', '', { span: 2, attrs: 'maxlength="100" required placeholder="e.g. Sumbersari Drain"' }) +
+        field('Location code', 'loc', 'LOK-' + (String(S.get().stations.length + 1).length < 2 ? '0' : '') + (S.get().stations.length + 1), { attrs: 'maxlength="32" required' }) +
+        field('Station type', 'kind', 'Monitoring station', { attrs: 'maxlength="60" required' }) +
+        field('Area / city', 'place', 'Kota Malang', { span: 2, attrs: 'maxlength="60"' }) +
+        field('Latitude', 'lat', pt.lat.toFixed(4), { type: 'number', step: '0.0001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
+        field('Longitude', 'lng', pt.lng.toFixed(4), { type: 'number', step: '0.0001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
+        pinSelect('Label side · landscape', 'pinW', 'top') +
+        pinSelect('Label side · portrait', 'pinT', 'top') +
+        errHTML() +
+        '<div class="form-actions span-all"><button type="submit" class="btn btn-primary btn-sm" id="stationAddSubmit">' + ic('plus') + '<span>Add station</span></button><span class="form-note">The new station gets its own map pin, ingest key and ESP32 JSON config.</span></div>' +
+      '</div>' +
+    '</form>';
+  }
   function stationsTab() {
     var list = S.get().stations;
-    return callout('info', 'Station identity & placement.', 'Rename stations, tune label placement and edit coordinates here. Station IDs (<code>' + list.map(function (s) { return s.id; }).join('</code>, <code>') + '</code>) stay fixed so history, alerts and ingest keep matching.') +
+    return callout('info', 'Station identity & placement.', 'Add stations, rename them and tune label placement or coordinates here. Each station keeps a fixed ID so history, alerts and ingest keep matching; new stations get the next free <code>AIR-XX</code> ID, live map pin, ingest key and ESP32 config.') +
+      '<div class="set-card-head st-list-head"><div><span class="card-kicker">' + ic('radio') + 'Stations</span><h2 class="card-title">' + list.length + (list.length === 1 ? ' station' : ' stations') + ' <span class="muted">· 1–50 supported</span></h2></div>' +
+        (canEdit() && !ui.addingStation ? '<button type="button" class="btn btn-primary btn-sm" data-set-act="station-add">' + ic('plus') + 'Add station</button>' : '') +
+      '</div>' +
+      (ui.addingStation && canEdit() ? stationAddForm() : '') +
       '<div class="station-cards">' + list.map(function (s) { var d = D.deviceById(s.id); return stationCard(d ? S.station(s.id) : s); }).join('') + '</div>';
   }
 
@@ -557,6 +589,7 @@
     var ids = tabs().map(function (x) { return x[0]; });
     if (ids.indexOf(t) < 0) return;
     ui.tab = t; ui.netEdit = null; ui.confirmNetDel = null; ui.confirmTok = null; ui.confirmUserDel = null;
+    ui.confirmStationDel = null; if (t !== 'stations') ui.addingStation = false;
     rerender();
     if (t === 'access') loadUsers(false);
   }
@@ -578,6 +611,22 @@
     S.updateStation(id, { name: name, loc: loc, kind: kind, place: place, lat: lat, lng: lng, pinW: fd.get('pinW'), pinT: fd.get('pinT') });
     rerender();
     toast('Station ' + id + ' updated · all views refreshed');
+  }
+
+  function submitStationNew(form) {
+    var fd = new FormData(form);
+    var name = String(fd.get('name') || '').trim(), loc = String(fd.get('loc') || '').trim(), kind = String(fd.get('kind') || '').trim(), place = String(fd.get('place') || '').trim();
+    var lat = parseFloat(fd.get('lat')), lng = parseFloat(fd.get('lng'));
+    if (!name) { setErr(form, 'Station name is required.'); return; }
+    if (!loc) { setErr(form, 'Location code is required (for example LOK-05).'); return; }
+    if (!kind) { setErr(form, 'Station type is required.'); return; }
+    var cp = coordProblem(lat, lng);
+    if (cp) { setErr(form, cp); return; }
+    var s = S.addStation({ name: name, loc: loc, kind: kind, place: place, lat: lat, lng: lng, pinW: fd.get('pinW'), pinT: fd.get('pinT') });
+    if (!s) { setErr(form, 'Station limit reached (50 stations).'); return; }
+    ui.addingStation = false;
+    rerender();
+    toast('Station ' + s.id + ' added · map pin, history and alerts generated');
   }
 
   function submitNetwork(form) {
@@ -684,6 +733,25 @@
     if (!actEl) return false;
     var act = actEl.dataset.setAct, id = actEl.dataset.id;
 
+    if (act === 'station-add') {
+      e.preventDefault(); if (!canEdit()) return true;
+      ui.addingStation = true; ui.confirmStationDel = null; rerender();
+      setTimeout(function () { var i = document.querySelector('[data-set-form="station-new"] input[name="name"]'); if (i) i.focus(); }, 40);
+      return true;
+    }
+    if (act === 'station-add-cancel') { e.preventDefault(); ui.addingStation = false; rerender(); return true; }
+    if (act === 'station-del') { e.preventDefault(); if (!canEdit()) return true; ui.confirmStationDel = id; ui.addingStation = false; rerender(); return true; }
+    if (act === 'station-del-cancel') { e.preventDefault(); ui.confirmStationDel = null; rerender(); return true; }
+    if (act === 'station-del-confirm') {
+      e.preventDefault(); if (!canEdit()) return true;
+      var stDel = S.station(id);
+      if (!S.deleteStation(id)) { toast('At least one station must remain'); return true; }
+      ui.confirmStationDel = null; ui.tokReveal[id] = false;
+      if (window.AT_APP && window.AT_APP.stationRemoved) window.AT_APP.stationRemoved(id);
+      rerender();
+      toast('Station ' + (stDel ? stDel.name : id) + ' deleted');
+      return true;
+    }
     if (act === 'toggle-net') {
       e.preventDefault();
       if (!canEdit()) return true;
@@ -786,6 +854,7 @@
     e.preventDefault();
     var kind = form.dataset.setForm;
     if (kind === 'station') return submitStation(form);
+    if (kind === 'station-new') return submitStationNew(form);
     if (kind === 'network') return submitNetwork(form);
     if (kind === 'map') return submitMap(form);
     if (kind === 'map-coords') return submitCoords(form);

@@ -66,25 +66,37 @@
     var def = defaults(), out = def;
     if (!raw || typeof raw !== 'object') return out;
 
-    var byId = {};
-    (Array.isArray(raw.stations) ? raw.stations : []).forEach(function (s) { if (s && typeof s.id === 'string') byId[s.id] = s; });
-    out.stations = def.stations.map(function (d) {
-      var s = byId[d.id]; if (!s) return d;
-      return {
-        id: d.id,
+    var PIN_SIDES = ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'];
+    var byId = Object.create(null), defById = Object.create(null);
+    def.stations.forEach(function (d) { defById[d.id] = d; });
+    (Array.isArray(raw.stations) ? raw.stations : []).forEach(function (s) {
+      if (!s || typeof s !== 'object') return;
+      var id = String(s.id == null ? '' : s.id).trim().slice(0, 32);
+      if (id.length < 2 || byId[id]) return;
+      var d = defById[id] || {
+        id: id, name: id, loc: '', kind: 'Monitoring station', place: 'Kota Malang',
+        lat: -7.9528, lng: 112.6140, pinW: 'top', pinT: 'top'
+      };
+      byId[id] = {
+        id: id,
         name: str(s.name, d.name, 100) || d.name,
         loc: str(s.loc, d.loc, 32),
         kind: str(s.kind, d.kind, 60),
         place: str(s.place, d.place, 60),
         lat: clamp(num(s.lat, d.lat), MAP_BOUNDS.latMin, MAP_BOUNDS.latMax),
         lng: clamp(num(s.lng, d.lng), MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax),
-        pinW: ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'].indexOf(s.pinW) >= 0 ? s.pinW : d.pinW,
-        pinT: ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'].indexOf(s.pinT) >= 0 ? s.pinT : d.pinT,
+        pinW: PIN_SIDES.indexOf(s.pinW) >= 0 ? s.pinW : d.pinW,
+        pinT: PIN_SIDES.indexOf(s.pinT) >= 0 ? s.pinT : d.pinT,
         active: s.active !== false,
-        token: typeof s.token === 'string' && s.token.length >= 12 ? s.token.slice(0, 96) : '',
+        token: typeof s.token === 'string' && s.token.length >= 12 ? s.token.slice(0, 96) : seedToken(id),
         tokenRotatedAt: typeof s.tokenRotatedAt === 'string' ? s.tokenRotatedAt : null
       };
     });
+    out.stations = (Array.isArray(raw.stations) ? raw.stations : []).map(function (s) {
+      var x = s && typeof s.id === 'string' ? byId[s.id.trim().slice(0, 32)] : null;
+      return x && typeof x === 'object' ? x : null;
+    }).filter(Boolean).slice(0, 50);
+    if (!out.stations.length) out.stations = def.stations;
 
     if (Array.isArray(raw.networks)) {
       out.networks = raw.networks.filter(function (n) { return n && typeof n === 'object' && typeof n.ssid === 'string'; }).slice(0, 200).map(function (n, i) {
@@ -134,7 +146,11 @@
 
   /* Apply station fields onto the demo data layer so several renders already refresh live. */
   function apply() {
-    store.settings.stations.forEach(function (s) {
+    var list = store.settings.stations;
+    var changed = list.length !== D.devices.length;
+    if (!changed) for (var i = 0; i < list.length; i++) if (D.devices[i].id !== list[i].id) { changed = true; break; }
+    if (changed) { D.syncStations(list); D.refresh(); }
+    list.forEach(function (s) {
       var d = D.deviceById(s.id); if (!d) return;
       d.name = s.name; d.loc = s.loc; d.kind = s.kind; d.place = s.place;
       d.lat = s.lat; d.lng = s.lng; d.pinW = s.pinW; d.pinT = s.pinT; d.active = s.active;
@@ -198,6 +214,13 @@
 
   /* ---------- mutations ---------- */
   function station(id) { return store.settings.stations.filter(function (s) { return s.id === id; })[0] || null; }
+  function nextStationId() {
+    var max = 0;
+    store.settings.stations.forEach(function (s) { var m = /^AIR-(\d+)$/i.exec(s.id); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+    var n = max + 1, id;
+    do { id = 'AIR-' + (n < 10 ? '0' + n : '' + n); n++; } while (station(id));
+    return id;
+  }
   function network(id) { return store.settings.networks.filter(function (n) { return n.id === id; })[0] || null; }
   var seq = 0;
   function renumber() { store.settings.networks.forEach(function (n, i) { n.priority = i + 1; }); }
@@ -227,6 +250,42 @@
       if (PIN_SIDES.indexOf(patch.pinW) >= 0) s.pinW = patch.pinW;
       if (PIN_SIDES.indexOf(patch.pinT) >= 0) s.pinT = patch.pinT;
       persist();
+    },
+    nextStationId: nextStationId,
+    addStation: function (data) {
+      var list = store.settings.stations;
+      if (list.length >= 50) return null;
+      var id = nextStationId(), n = parseInt(id.replace(/\D/g, ''), 10) || list.length + 1;
+      var pt = D.suggestPoint(n);
+      var lat = typeof data.lat === 'number' && isFinite(data.lat) ? data.lat : pt.lat;
+      var lng = typeof data.lng === 'number' && isFinite(data.lng) ? data.lng : pt.lng;
+      var s = {
+        id: id,
+        name: String(data.name || '').trim().slice(0, 100) || id,
+        loc: String(data.loc || '').trim().slice(0, 32) || ('LOK-' + (n < 10 ? '0' + n : n)),
+        kind: String(data.kind || '').trim().slice(0, 60) || 'Monitoring station',
+        place: String(data.place || '').trim().slice(0, 60) || 'Kota Malang',
+        lat: Math.round(clamp(lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax) * 10000) / 10000,
+        lng: Math.round(clamp(lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax) * 10000) / 10000,
+        pinW: ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'].indexOf(data.pinW) >= 0 ? data.pinW : 'top',
+        pinT: ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'].indexOf(data.pinT) >= 0 ? data.pinT : 'top',
+        active: true,
+        token: newToken(),
+        tokenRotatedAt: null
+      };
+      list.push(s);
+      persist();
+      return s;
+    },
+    deleteStation: function (id) {
+      var list = store.settings.stations;
+      if (list.length <= 1) return false;
+      var next = list.filter(function (s) { return s.id !== id; });
+      if (next.length === list.length) return false;
+      store.settings.stations = next;
+      store.settings.networks.forEach(function (n) { n.stations = n.stations.filter(function (x) { return x !== id; }); });
+      persist();
+      return true;
     },
     rotateToken: function (id) {
       var s = station(id); if (!s) return null;

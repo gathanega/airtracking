@@ -9,6 +9,8 @@
 
   function mean(arr) { return arr.length ? arr.reduce(function (a, b) { return a + b; }, 0) / arr.length : 0; }
   function unit(k) { return LIM[k].unit ? ' ' + LIM[k].unit : ''; }
+  function nStations() { return D.devices.length; }
+  function stWord(n) { return n + (n === 1 ? ' station' : ' stations'); }
   function livePill() { return '<div class="live-pill"><span class="live-dot"></span>Simulated live feed · updated <b id="updatedAgo">just now</b></div>'; }
 
   /* ============ mobile header (non-map views) ============ */
@@ -87,7 +89,7 @@
     var inRange = K.filter(function (k) { return dev.status[k] !== 'crit'; }).length;
     var alerts = D.alerts.slice(0, 3);
     return '<section class="view view-overview">' +
-      U.pageHead('Overview <i>·</i> ' + esc(D.fmtLongDate(D.NOW)), 'Water quality control', 'Hourly water quality monitoring across four stations in Kota Malang. Last reading ' + esc(D.fmtAgo(dev.lastSeen)) + '.', livePill()) +
+      U.pageHead('Overview <i>·</i> ' + esc(D.fmtLongDate(D.NOW)), 'Water quality control', 'Hourly water quality monitoring across ' + stWord(nStations()) + ' in Kota Malang. Last reading ' + esc(D.fmtAgo(dev.lastSeen)) + '.', livePill()) +
       U.stationChipsHTML(dev.id) +
       '<div class="ov-grid">' +
         '<article class="card ov-gauge">' +
@@ -177,7 +179,7 @@
           '<div class="card-top"><div><span class="card-kicker">' + ic('bars') + 'Readings collected</span><h2 class="card-title">Sampling volume</h2></div>' +
             '<div class="vol-stat"><b>' + D.volumeTotal.toLocaleString('en-US') + '</b><span>samples · last 30 days</span></div></div>' +
           volumeHTML() +
-          '<p class="note">Scheduled hourly across all four stations — ' + schedPct + '% of the expected ' + D.volumeMax.toLocaleString('en-US') + ' readings arrived. Darker bars are complete days; faded bars mark gaps.</p>' +
+          '<p class="note">Scheduled hourly across all ' + stWord(nStations()) + ' — ' + schedPct + '% of the expected ' + D.volumeMax.toLocaleString('en-US') + ' readings arrived. Darker bars are complete days; faded bars mark gaps.</p>' +
         '</article>' +
         '<article class="card in-outlook">' +
           '<div class="card-top"><span class="card-kicker">' + ic('sparkle') + 'Quality outlook</span><span class="mini-tag">Rule-based demo</span></div>' +
@@ -222,7 +224,7 @@
     var avgBat = Math.round(mean(D.devices.map(function (d) { return d.battery; })));
     var sd = D.devices.reduce(function (a, d) { return a + (d.sd_pending || 0); }, 0);
     return '<section class="view view-devices">' +
-      U.pageHead('Devices <i>·</i> ' + esc(D.fmtLongDate(D.NOW)), 'Monitoring stations', 'Four ESP32 stations streaming pH, EC, TDS, dissolved oxygen, temperature and turbidity to Airtracking.', livePill()) +
+      U.pageHead('Devices <i>·</i> ' + esc(D.fmtLongDate(D.NOW)), 'Monitoring stations', nStations() + ' ESP32 ' + (nStations() === 1 ? 'station' : 'stations') + ' streaming pH, EC, TDS, dissolved oxygen, temperature and turbidity to Airtracking.', livePill()) +
       '<div class="card stat-strip">' +
         '<div><span>Registered stations</span><b>' + D.devices.length + '</b><small>All reporting hourly</small></div>' +
         '<div><span>Need attention</span><b class="' + (crit ? 'c-crit' : '') + '">' + crit + '</b><small>' + warn + ' on watch</small></div>' +
@@ -256,7 +258,7 @@
       return '<button type="button" class="fchip' + (f === t[0] ? ' is-on' : '') + '" data-alert-filter="' + t[0] + '" aria-pressed="' + (f === t[0]) + '">' + t[1] + ' <span>' + counts[t[0]] + '</span></button>';
     }).join('');
     return '<section class="view view-alerts">' +
-      U.pageHead('Alerts <i>·</i> ' + esc(D.fmtLongDate(D.NOW)), 'Active alerts', 'Threshold checks from the latest snapshot across all four stations. Tap an alert to open that parameter’s trend.', '<div class="fchips" role="group" aria-label="Filter alerts">' + filters + '</div>') +
+      U.pageHead('Alerts <i>·</i> ' + esc(D.fmtLongDate(D.NOW)), 'Active alerts', 'Threshold checks from the latest snapshot across all ' + stWord(nStations()) + '. Tap an alert to open that parameter’s trend.', '<div class="fchips" role="group" aria-label="Filter alerts">' + filters + '</div>') +
       '<div class="alerts-grid">' +
         '<div class="alerts-main">' +
           (list.length ? list.map(function (a) {
@@ -306,7 +308,7 @@
         '<span class="pin-dot sev-' + d.worst + '"><i></i></span></span></button>';
     }).join('');
     return '<section class="view view-map">' +
-      '<div class="map-wrap style-' + state.mapStyle + (state.mapLabels === false ? ' no-labels' : '') + '" id="mapWrap" role="application" aria-label="Map of Kota Malang with four monitoring stations">' +
+      '<div class="map-wrap style-' + state.mapStyle + (state.mapLabels === false ? ' no-labels' : '') + '" id="mapWrap" role="application" aria-label="Map of Kota Malang with ' + nStations() + ' monitoring ' + (nStations() === 1 ? 'station' : 'stations') + '">' +
         '<div class="map-layer map-bg" id="mapBg">' +
           '<img class="map-img img-wide-sat" src="assets/img/malang-wide-sat.jpg" alt="" draggable="false">' +
           '<img class="map-img img-wide-street" src="assets/img/malang-wide-street.jpg" alt="" draggable="false">' +
@@ -316,7 +318,7 @@
         '<div class="map-tint"></div>' +
         '<div class="map-layer map-pins" id="mapPins">' + pins + '</div>' +
         '<div class="map-dtop">' +
-          '<div class="map-title"><div class="eyebrow">Live map · Kota Malang</div><h1>Station map</h1><p>Four stations pinned at their live coordinates · labels ' + (state.mapLabels === false ? 'hidden' : 'shown') + '</p></div>' +
+          '<div class="map-title"><div class="eyebrow">Live map · Kota Malang</div><h1>Station map</h1><p>' + stWord(nStations()) + ' pinned at their live coordinates · labels ' + (state.mapLabels === false ? 'hidden' : 'shown') + '</p></div>' +
           '<div class="map-dactions"><div class="map-style" role="group" aria-label="Map style">' +
             '<button type="button" data-mapstyle="satellite" aria-pressed="' + (state.mapStyle !== 'street') + '" class="' + (state.mapStyle !== 'street' ? 'is-on' : '') + '">Satellite</button>' +
             '<button type="button" data-mapstyle="street" aria-pressed="' + (state.mapStyle === 'street') + '" class="' + (state.mapStyle === 'street' ? 'is-on' : '') + '">Map</button></div>' +
