@@ -151,13 +151,13 @@ Langkah setup:
 2. Geser **switch AP ke ON**, atau tahan **tombol SCROLL 3 detik** saat alat bangun. Sambungkan HP ke WiFi **`AirTrack-<ID>`**: sandi dibuat otomatis per alat (acak, 10 karakter) saat AP pertama dibuka, dan ditampilkan di **LCD** alat serta di **Serial monitor** (`[ap] sandi WiFi: ...`). Sandi disimpan di NVS sehingga tidak berubah di boot berikutnya; tidak ada lagi sandi bawaan yang sama untuk semua alat.
 3. Halaman terbuka sendiri (captive portal); bila tidak, buka `http://192.168.4.1`. Kedua kartu (Controller dan Sensor node) harus **Online**.
 4. **Pindai WiFi** → pilih WiFi lokasi → isi sandi. Isi ID alat, kode lokasi, credential, alamat server (mis. `https://domain-anda/api/ingest`), interval.
-   Atau tempel JSON dari `/admin/wifi` lalu **Isi form dari konfigurasi**. Tekan **Simpan pengaturan** (bila AP dibuka lewat switch, alat tetap di AP sampai switch OFF; bila lewat tombol/daya pertama, alat restart).
+   Atau buka **Impor JSON dari web**, tempel JSON dari `/admin/wifi`, lalu tekan **Isi form**. Tekan **Simpan pengaturan** (bila AP dibuka lewat switch, alat tetap di AP sampai switch OFF; bila lewat tombol/daya pertama, alat restart).
 5. Kalibrasi sambil memantau **Pembacaan langsung** (lihat bagian Kalibrasi).
 6. Geser **switch AP ke OFF**. Alat masuk mode Internet dan mengirim data.
 
 WiFi dan credential disimpan di NVS alat; halaman tidak pernah menampilkannya kembali.
 AP tidak punya internet, jadi halaman memakai sistem desain AirTracking (biru-putih, latar biru es, kartu putih, hero biru azure,
-logo tetes air) tanpa aset eksternal: Sora/DM Sans dipakai bila terpasang di HP, selain itu font sistem. Halaman di-minify (satu baris CSS/JS)
+logo tetes air) tanpa aset eksternal: memakai font sistem perangkat, ikon favicon SVG inline. Halaman di-minify (satu baris CSS/JS)
 agar hemat flash: edit `ap_page.html` (sumber tunggal), lalu regenerasi header dengan `node sync-ap-page.js` dari folder
 `airtracking-firmware/` (jangan edit `controller/ap_page.h` langsung).
 
@@ -237,19 +237,19 @@ Untuk produksi jangan set `ALLOW_INSECURE_TLS 1`.
 
 ## Uji kompilasi tanpa hardware
 
-Diuji pada 2026-12-23 dengan `arduino-cli 1.6.1`, core **esp32:esp32 3.3.12**, board
+Diuji pada 2026-12-24 dengan `arduino-cli 1.6.1`, core **esp32:esp32 3.3.12**, board
 `esp32:esp32:esp32doit-devkit-v1` (DOIT ESP32 DEVKIT V1):
 
 | Sketch | Flash terpakai | RAM global | Hasil |
 |---|---|---|---|
-| `controller` | 1.255.532 / 1.310.720 byte (**95%**) | 51.760 / 327.680 byte (15%) | **OK** |
+| `controller` | 1.259.948 / 1.310.720 byte (**96%**) | 51.760 / 327.680 byte (15%) | **OK** |
 | `sensor_node` | 337.120 / 1.310.720 byte (25%) | 23.836 / 327.680 byte (7%) | **OK** |
 
 Tidak ada error atau warning dari kode proyek. Warning yang muncul hanya dari library pihak ketiga
 (`LiquidCrystal I2C` memakai konstanta `B00000001` yang deprecated, `OneWire` punya `#undef` dengan token tambahan,
 dan `driver/gpio.h` dari core ESP32).
 
-> **Perhatian:** `controller` sudah memakai **95% flash** pada skema partisi bawaan. Sebelum menambah fitur besar
+> **Perhatian:** `controller` sudah memakai **96% flash** (±50 KB sisa) pada skema partisi bawaan. Sebelum menambah fitur besar
 > (OTA, downlink, dll.) pilih skema partisi yang lebih besar atau set `USE_MQTT 0` bila MQTT tidak dipakai.
 
 Perintah yang dipakai (jalankan dari folder `airtracking-firmware/`):
