@@ -143,8 +143,8 @@
           field('Location code', 'loc', s.loc, { attrs: 'maxlength="32" required' }) +
           field('Station type', 'kind', s.kind, { attrs: 'maxlength="60" required' }) +
           field('Area / city', 'place', s.place, { span: 2, attrs: 'maxlength="60"' }) +
-          field('Latitude', 'lat', Number(s.lat).toFixed(4), { type: 'number', step: '0.0001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
-          field('Longitude', 'lng', Number(s.lng).toFixed(4), { type: 'number', step: '0.0001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
+          field('Latitude', 'lat', Number(s.lat).toFixed(6), { type: 'number', step: '0.000001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
+          field('Longitude', 'lng', Number(s.lng).toFixed(6), { type: 'number', step: '0.000001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
           pinSelect('Label side · landscape', 'pinW', s.pinW) +
           pinSelect('Label side · portrait', 'pinT', s.pinT) +
           errHTML() +
@@ -157,15 +157,15 @@
     var id = S.nextStationId(), pt = D.suggestPoint(S.get().stations.length + 1);
     return '<form class="card st-add-form set-form" data-set-form="station-new" novalidate>' +
       '<div class="set-card-head"><div><span class="card-kicker">' + ic('plus') + 'New station</span><h2 class="card-title">Add monitoring station</h2>' +
-        '<p class="set-desc">Station ID <code>' + esc(id) + '</code> is assigned automatically. A 30-day deterministic reading history, alerts and scores are generated as soon as you save.</p></div>' +
+        '<p class="set-desc">Station ID <code>' + esc(id) + '</code> is assigned automatically. The station starts offline with its own map pin, ingest key and ESP32 config — readings appear once a device uploads.</p></div>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-set-act="station-add-cancel">' + ic('close') + 'Cancel</button></div>' +
       '<div class="form-grid cols-4">' +
         field('Station name', 'name', '', { span: 2, attrs: 'maxlength="100" required placeholder="e.g. Kolam Retensi"' }) +
         field('Location code', 'loc', 'LOK-' + (String(S.get().stations.length + 1).length < 2 ? '0' : '') + (S.get().stations.length + 1), { attrs: 'maxlength="32" required' }) +
         field('Station type', 'kind', 'Monitoring station', { attrs: 'maxlength="60" required' }) +
         field('Area / city', 'place', 'Kota Malang', { span: 2, attrs: 'maxlength="60"' }) +
-        field('Latitude', 'lat', pt.lat.toFixed(4), { type: 'number', step: '0.0001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
-        field('Longitude', 'lng', pt.lng.toFixed(4), { type: 'number', step: '0.0001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
+        field('Latitude', 'lat', pt.lat.toFixed(6), { type: 'number', step: '0.000001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
+        field('Longitude', 'lng', pt.lng.toFixed(6), { type: 'number', step: '0.000001', cls: 'mono', attrs: 'inputmode="decimal" required' }) +
         pinSelect('Label side · landscape', 'pinW', 'top') +
         pinSelect('Label side · portrait', 'pinT', 'top') +
         errHTML() +
@@ -191,7 +191,7 @@
     var v = n || { ssid: '', password: '', security: 'wpa2', band: '2.4 GHz', hidden: false, stations: [], note: '' };
     var stationPicks = S.get().stations.map(function (st) {
       var on = v.stations.indexOf(st.id) >= 0;
-      return '<label class="pick-chip' + (on ? ' is-on' : '') + '"><input type="checkbox" name="stations" value="' + esc(st.id) + '"' + (on ? ' checked' : '') + '><span class="sn-dot sev-ok"></span>' + esc(st.name) + ' <i class="nt-rank">' + esc(st.id) + '</i></label>';
+      return '<label class="pick-chip' + (on ? ' is-on' : '') + '"><input type="checkbox" name="stations" value="' + esc(st.id) + '"' + (on ? ' checked' : '') + '><span class="sn-dot sev-off"></span>' + esc(st.name) + ' <i class="nt-rank">' + esc(st.id) + '</i></label>';
     }).join('');
     return '<form class="net-form" data-set-form="network" data-id="' + esc(isNew ? '' : v.id) + '" novalidate>' +
       '<div class="net-form-head"><h3>' + (isNew ? 'Add WiFi profile' : 'Edit WiFi profile') + '</h3><button type="button" class="btn btn-ghost btn-sm" data-set-act="net-cancel">' + ic('close') + 'Cancel</button></div>' +
@@ -310,8 +310,8 @@
       var ok = inBounds(s.lat, s.lng);
       return '<div class="coord-row" data-coord-row="' + esc(s.id) + '">' +
         '<div class="coord-st"><b>' + esc(s.name) + '</b><small class="coord-id">' + esc(s.id) + '</small></div>' +
-        '<label class="coord-f"><span>Latitude</span><input class="inp inp-sm mono" type="number" step="0.0001" inputmode="decimal" name="lat-' + esc(s.id) + '" data-coord="lat" data-station="' + esc(s.id) + '" value="' + Number(s.lat).toFixed(4) + '" aria-label="Latitude for ' + esc(s.name) + '"' + dis() + '></label>' +
-        '<label class="coord-f"><span>Longitude</span><input class="inp inp-sm mono" type="number" step="0.0001" inputmode="decimal" name="lng-' + esc(s.id) + '" data-coord="lng" data-station="' + esc(s.id) + '" value="' + Number(s.lng).toFixed(4) + '" aria-label="Longitude for ' + esc(s.name) + '"' + dis() + '></label>' +
+        '<label class="coord-f"><span>Latitude</span><input class="inp inp-sm mono" type="number" step="0.000001" inputmode="decimal" name="lat-' + esc(s.id) + '" data-coord="lat" data-station="' + esc(s.id) + '" value="' + Number(s.lat).toFixed(6) + '" aria-label="Latitude for ' + esc(s.name) + '"' + dis() + '></label>' +
+        '<label class="coord-f"><span>Longitude</span><input class="inp inp-sm mono" type="number" step="0.000001" inputmode="decimal" name="lng-' + esc(s.id) + '" data-coord="lng" data-station="' + esc(s.id) + '" value="' + Number(s.lng).toFixed(6) + '" aria-label="Longitude for ' + esc(s.name) + '"' + dis() + '></label>' +
         '<div class="coord-s"><span class="coord-state ' + (ok ? 'is-ok' : 'is-crit') + '" data-coord-state>' + (ok ? ic('check') + 'Inside bounds' : ic('alert') + 'Outside bounds') + '</span></div>' +
       '</div>';
     }).join('');
@@ -339,10 +339,11 @@
       '</div>' +
       '<div class="card map-coords-card">' +
         '<div class="set-card-head"><div><span class="card-kicker">' + ic('crosshair') + 'Coordinate points</span><h2 class="card-title">Station positions</h2>' +
-          '<p class="set-desc">The exact latitude and longitude used to place each pin on the Live map. Edits here are the same values shown on the Stations tab.</p></div>' +
+          '<p class="set-desc">The exact six-decimal latitude and longitude used to place each pin on the Live map. Edits here are the same values shown on the Stations tab.</p></div>' +
           '<a class="btn btn-ghost btn-sm" href="#/map" data-go="map">' + ic('external') + 'Open map</a>' +
         '</div>' +
         '<div class="coord-legend"><span><b>Latitude</b> ' + b.latMin.toFixed(3) + ' … ' + b.latMax.toFixed(3) + '</span><span><b>Longitude</b> ' + b.lngMin.toFixed(4) + ' … ' + b.lngMax.toFixed(4) + '</span></div>' +
+        '<p class="note">Survey points use six decimals (about 0.1 m) so each pin sits exactly on its recorded river location.</p>' +
         '<form class="set-form" data-set-form="map-coords" novalidate>' +
           '<div class="coord-grid">' +
             '<div class="coord-head" aria-hidden="true"><span>Station</span><span>Latitude</span><span>Longitude</span><span>Status</span></div>' +
@@ -630,7 +631,7 @@
     if (!s) { setErr(form, 'Station limit reached (50 stations).'); return; }
     ui.addingStation = false;
     rerender();
-    toast('Station ' + s.id + ' added · map pin, history and alerts generated');
+    toast('Station ' + s.id + ' added · map pin and ingest key ready (offline)');
   }
 
   function submitNetwork(form) {

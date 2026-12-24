@@ -100,7 +100,8 @@ async function main() {
   check('admin GET /api/settings 200', aGet.status === 200);
   check('admin can read credentials', aGet.json && aGet.json.canReadCredentials === true);
   const adoc = aGet.json && aGet.json.settings;
-  check('settings include 4 stations, 3 networks', adoc && adoc.stations.length === 4 && adoc.networks.length === 3);
+  check('settings include 12 stations, 3 networks (v2)', adoc && adoc.version === 2 && adoc.stations.length === 12 && adoc.networks.length === 3);
+  check('stations carry distinct six-decimal survey points', adoc && adoc.stations.every((s) => s.lat === Math.round(s.lat * 1e6) / 1e6 && s.lng === Math.round(s.lng * 1e6) / 1e6) && new Set(adoc.stations.map((s) => s.lat + ',' + s.lng)).size === 12);
   check('station tokens are present for admin', adoc && adoc.stations.every((s) => typeof s.token === 'string' && s.token.length >= 12));
   check('network passwords are present for admin', adoc && adoc.networks.some((n) => n.password === 'lab-air-2026'));
 
@@ -110,7 +111,7 @@ async function main() {
   const aPut = await req('PUT', '/api/settings', admin.cookie, { settings: edited });
   check('admin PUT /api/settings 200', aPut.status === 200, JSON.stringify(aPut.json));
   const aGet2 = await req('GET', '/api/settings', admin.cookie);
-  check('PUT persisted (zoom 1.25, 4 networks)', aGet2.json.settings.map.zoom === 1.25 && aGet2.json.settings.networks.length === 4);
+  check('PUT persisted (zoom 1.25, 12 stations, v2, 4 networks)', aGet2.json.settings.map.zoom === 1.25 && aGet2.json.settings.version === 2 && aGet2.json.settings.stations.length === 12 && aGet2.json.settings.networks.length === 4);
   check('updatedBy records admin email', aGet2.json.updatedBy === 'admin@airtracking.local', String(aGet2.json.updatedBy));
 
   const badDoc = JSON.parse(JSON.stringify(edited));
@@ -139,7 +140,7 @@ async function main() {
   check('viewer cannot read credentials', vGet.json && vGet.json.canReadCredentials === false);
   check('viewer sees redacted tokens', vGet.json.settings.stations.every((s) => s.token === ''));
   check('viewer sees redacted WiFi passwords', vGet.json.settings.networks.every((n) => n.password === ''));
-  check('viewer still sees non-secret fields', vGet.json.settings.stations[0].name === 'Kolam Utama' && vGet.json.settings.map.zoom === 1.25);
+  check('viewer still sees non-secret fields', vGet.json.settings.stations[0].name === 'Jembatan Pasar Dinoyo' && vGet.json.settings.map.zoom === 1.25);
   const vPut = await req('PUT', '/api/settings', viewer.cookie, { settings: odoc });
   check('viewer PUT is 403', vPut.status === 403, 'status ' + vPut.status);
   const noAuthPut = await req('PUT', '/api/settings', '', { settings: odoc });

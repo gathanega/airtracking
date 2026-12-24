@@ -49,17 +49,25 @@ export async function runSeed(options) {
   const existingSettings = db.prepare('SELECT id FROM app_settings WHERE id = 1').get();
   if (!existingSettings) {
     const seed = {
-      version: 1,
+      version: 2,
       stations: [
-        { id: 'AIR-01', name: 'Kolam Utama', loc: 'LOK-01', kind: 'Retention pond', place: 'Kota Malang', lat: -7.9784, lng: 112.6341, pinW: 'left', pinT: 'top', active: true, token: seedStaffToken('AIR-01') },
-        { id: 'AIR-02', name: 'Embung Sampel', loc: 'LOK-02', kind: 'Sample reservoir', place: 'Kota Malang', lat: -7.9220, lng: 112.5990, pinW: 'right', pinT: 'right', active: true, token: seedStaffToken('AIR-02') },
-        { id: 'AIR-03', name: 'Sungai Brantas Jodipan', loc: 'LOK-03', kind: 'River stream', place: 'Kota Malang', lat: -7.9843, lng: 112.6395, pinW: 'bottom-right', pinT: 'left', active: true, token: seedStaffToken('AIR-03') },
-        { id: 'AIR-04', name: 'Selokan Kampus', loc: 'LOK-04', kind: 'Campus canal', place: 'Kota Malang', lat: -7.9528, lng: 112.6140, pinW: 'top', pinT: 'top', active: true, token: seedStaffToken('AIR-04') }
+        { id: 'AIR-01', name: 'Jembatan Pasar Dinoyo', loc: 'LOK-01', kind: 'River bridge', place: 'Tlogomas, Lowokwaru', lat: -7.935782, lng: 112.609212, pinW: 'left', pinT: 'top', active: true, token: seedStaffToken('AIR-01') },
+        { id: 'AIR-02', name: 'Bantaran Vinolia', loc: 'LOK-02', kind: 'Riverbank', place: 'Dinoyo, Lowokwaru', lat: -7.939337, lng: 112.611580, pinW: 'left', pinT: 'left', active: true, token: seedStaffToken('AIR-02') },
+        { id: 'AIR-03', name: 'Jembatan Vinolia', loc: 'LOK-03', kind: 'River bridge', place: 'Dinoyo, Lowokwaru', lat: -7.939572, lng: 112.611890, pinW: 'right', pinT: 'right', active: true, token: seedStaffToken('AIR-03') },
+        { id: 'AIR-04', name: 'Bantaran Jatimulyo', loc: 'LOK-04', kind: 'Riverbank', place: 'Jatimulyo, Lowokwaru', lat: -7.941945, lng: 112.612740, pinW: 'left', pinT: 'left', active: true, token: seedStaffToken('AIR-04') },
+        { id: 'AIR-05', name: 'Kali Brantas Gang 5', loc: 'LOK-05', kind: 'River stream', place: 'Dinoyo, Lowokwaru', lat: -7.942863, lng: 112.612661, pinW: 'left', pinT: 'left', active: true, token: seedStaffToken('AIR-05') },
+        { id: 'AIR-06', name: 'Kali Brantas Dinoyo', loc: 'LOK-06', kind: 'River stream', place: 'Dinoyo, Lowokwaru', lat: -7.943456, lng: 112.612777, pinW: 'bottom-right', pinT: 'right', active: true, token: seedStaffToken('AIR-06') },
+        { id: 'AIR-07', name: 'Bantaran Dinoyo Timur', loc: 'LOK-07', kind: 'Riverbank', place: 'Dinoyo, Lowokwaru', lat: -7.943979, lng: 112.612935, pinW: 'right', pinT: 'top', active: true, token: seedStaffToken('AIR-07') },
+        { id: 'AIR-08', name: 'Sungai Brantas Suhat', loc: 'LOK-08', kind: 'River stream', place: 'Ketawanggede, Lowokwaru', lat: -7.949051, lng: 112.615677, pinW: 'top', pinT: 'top', active: true, token: seedStaffToken('AIR-08') },
+        { id: 'AIR-09', name: 'Jembatan Soekarno-Hatta', loc: 'LOK-09', kind: 'River bridge', place: 'Ketawanggede, Lowokwaru', lat: -7.949585, lng: 112.616027, pinW: 'right', pinT: 'right', active: true, token: seedStaffToken('AIR-09') },
+        { id: 'AIR-10', name: 'Bantaran Polinema', loc: 'LOK-10', kind: 'Riverbank', place: 'Dinoyo, Lowokwaru', lat: -7.944383, lng: 112.613993, pinW: 'right', pinT: 'bottom-right', active: true, token: seedStaffToken('AIR-10') },
+        { id: 'AIR-11', name: 'Bantaran Soekarno-Hatta', loc: 'LOK-11', kind: 'Riverbank', place: 'Ketawanggede, Lowokwaru', lat: -7.949555, lng: 112.616010, pinW: 'bottom', pinT: 'left', active: true, token: seedStaffToken('AIR-11') },
+        { id: 'AIR-12', name: 'Kali Brantas Penanggungan', loc: 'LOK-12', kind: 'River stream', place: 'Penanggungan, Klojen', lat: -7.951871, lng: 112.619215, pinW: 'bottom-right', pinT: 'bottom-right', active: true, token: seedStaffToken('AIR-12') }
       ],
       networks: [
-        { id: 'net-1', ssid: 'Lab Airtracking', password: 'lab-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 1, stations: ['AIR-01', 'AIR-02', 'AIR-03', 'AIR-04'], note: 'Lab riset — sinyal kuat di semua titik.' },
-        { id: 'net-2', ssid: 'Fakultas Teknik', password: 'teknik-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 2, stations: ['AIR-01', 'AIR-04'], note: 'Cadangan saat jadwal kuliah.' },
-        { id: 'net-3', ssid: 'Hotspot Lapangan', password: '', security: 'open', band: '2.4 GHz', hidden: false, priority: 3, stations: ['AIR-02', 'AIR-03'], note: 'Hotspot petugas untuk lokasi sungai & embung.' }
+        { id: 'net-1', ssid: 'Lab Airtracking', password: 'lab-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 1, stations: ['AIR-01', 'AIR-02', 'AIR-03', 'AIR-04', 'AIR-05', 'AIR-06'], note: 'Lab riset — sinyal kuat di semua titik.' },
+        { id: 'net-2', ssid: 'Fakultas Teknik', password: 'teknik-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 2, stations: ['AIR-07', 'AIR-08', 'AIR-09', 'AIR-10'], note: 'Cadangan saat jadwal kuliah.' },
+        { id: 'net-3', ssid: 'Hotspot Lapangan', password: '', security: 'open', band: '2.4 GHz', hidden: false, priority: 3, stations: ['AIR-11', 'AIR-12'], note: 'Hotspot petugas untuk lokasi sungai & embung.' }
       ],
       map: { layer: 'satellite', zoom: 1, labels: true },
       esp: { server: 'http://localhost:8000/api/ingest', protocol: 'http', interval: 300, mqttTopic: 'airtracking/%s/data' }

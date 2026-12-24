@@ -5,7 +5,7 @@
   'use strict';
   var D = window.AT_DATA, K = D.K, LIM = D.LIM, ST = D.ST;
   var K_ICON = { ph: 'droplet', ec: 'zap', tds: 'filter', do: 'wind', temp: 'thermometer', turb: 'waves' };
-  var SHORT = { ok: 'Normal', warn: 'Watch', crit: 'Alert' };
+  var SHORT = { ok: 'Normal', warn: 'Watch', crit: 'Alert', off: 'Offline' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(name, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"></use></svg>'; }
@@ -15,7 +15,7 @@
   function unitTxt(k) { return LIM[k].unit ? ' ' + LIM[k].unit : ''; }
 
   function statusPill(sev, short) {
-    if (!sev) return '';
+    if (!sev || !ST[sev]) return '';
     return '<span class="pill pill-' + sev + '"><span class="pill-sym" aria-hidden="true">' + ST[sev].sym + '</span>' + (short ? SHORT[sev] : ST[sev].label) + '</span>';
   }
 
@@ -26,16 +26,17 @@
     var x1 = (c + r * Math.cos(a0)).toFixed(2), y1 = (c + r * Math.sin(a0)).toFixed(2);
     var x2 = (c + r * Math.cos(a1)).toFixed(2), y2 = (c + r * Math.sin(a1)).toFixed(2);
     var arc = 'M' + x1 + ' ' + y1 + ' A' + r + ' ' + r + ' 0 1 1 ' + x2 + ' ' + y2;
-    var val = clamp(Number(score), 0, 100);
-    var tone = val < 60 ? ' is-crit' : val < 80 ? ' is-warn' : '';
+    var off = score == null || score === '' || !isFinite(Number(score));
+    var val = off ? 0 : clamp(Number(score), 0, 100);
+    var tone = off ? ' is-off' : val < 60 ? ' is-crit' : val < 80 ? ' is-warn' : '';
     var label = opt.label || 'Water quality';
     return '<div class="gauge' + (opt.cls ? ' ' + opt.cls : '') + tone + '">' +
-      '<svg viewBox="0 0 200 200" role="img" aria-label="' + esc(label) + ': ' + val + ' percent">' +
+      '<svg viewBox="0 0 200 200" role="img" aria-label="' + esc(label) + (off ? ': no reading yet' : ': ' + val + ' percent') + '">' +
         '<path class="gauge-track" d="' + arc + '" pathLength="100"/>' +
         '<path class="gauge-val" d="' + arc + '" pathLength="100" style="stroke-dasharray:' + val + ' 100"/>' +
       '</svg>' +
       '<div class="gauge-center"><span class="gauge-label">' + esc(label) + '</span>' +
-        '<span class="gauge-num">' + fmtNum(val) + '<small>%</small></span>' +
+        '<span class="gauge-num">' + (off ? '–' : fmtNum(val) + '<small>%</small>') + '</span>' +
         (opt.note ? '<span class="gauge-note">' + esc(opt.note) + '</span>' : '') +
       '</div></div>';
   }
@@ -65,9 +66,9 @@
   }
 
   /* ---------- 24-hour bar chart (hero card) ---------- */
-  function bars24(k, rows) {
+  function bars24(k, rows, emptyCopy) {
     var lim = LIM[k], n = rows.length, W = 340, H = 116;
-    if (!n) return '<div class="empty">No readings in the last 24 hours</div>';
+    if (!n) return '<div class="chart-empty">' + ic('radio') + '<b>No readings yet</b><span>' + esc(emptyCopy || 'Waiting for the first hourly upload from an ESP32 station.') + '</span></div>';
     var vals = rows.map(function (r) { return r[k]; });
     var base = k === 'ph' ? 6.0 : k === 'temp' ? 20 : 0;
     var top = Math.max.apply(null, vals) + (k === 'ph' ? 0.15 : Math.max(0.1, (Math.max.apply(null, vals) - base) * 0.05));
@@ -89,10 +90,10 @@
   }
 
   /* ---------- trend chart ---------- */
-  function buildTrend(k, rows) {
+  function buildTrend(k, rows, emptyCopy) {
     var narrow = window.innerWidth <= 640;
     var lim = LIM[k], W = narrow ? 380 : 760, H = narrow ? 240 : 268, L = narrow ? 34 : 44, R = narrow ? 10 : 14, T = 14, B = narrow ? 28 : 32, n = rows.length;
-    if (n < 2) return { svg: '<div class="empty tall">Not enough history yet — at least two readings are needed.</div>', geom: null };
+    if (n < 2) return { svg: '<div class="empty tall">' + esc(emptyCopy || 'Not enough history yet — at least two readings are needed.') + '</div>', geom: null };
     var vals = rows.map(function (r) { return r[k]; });
     var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
     var sp = (mx - mn) || Math.max(1, Math.abs(mx) * 0.08);
@@ -146,7 +147,8 @@
 
   /* ---------- parameter card ---------- */
   function pCardHTML(k, dev, active) {
-    var lim = LIM[k], v = dev.last[k], sev = dev.status[k];
+    var lim = LIM[k], last = dev.last || {}, st = dev.status || {};
+    var v = last[k] == null ? null : last[k], sev = st[k] || 'off';
     var vals = D.lastN(dev.id, 24).map(function (r) { return r[k]; });
     return '<button type="button" class="p-card sev-' + sev + (active ? ' is-active' : '') + '" data-param="' + k + '" aria-pressed="' + (!!active) + '" title="Show ' + esc(lim.full) + ' trend">' +
       '<span class="p-head"><span class="p-name">' + esc(lim.name) + '</span><span class="p-status st-' + sev + '">' + ST[sev].sym + ' ' + SHORT[sev] + '</span></span>' +
@@ -168,30 +170,39 @@
 
   /* ---------- insight card ---------- */
   function insightHTML(big) {
-    var comp = D.complianceAll.pct.toFixed(1), lower = D.turbLowerPct;
-    var text = 'Across the last 30 days, <b>' + comp + '%</b> of readings landed inside target range, and turbidity averaged <b>' + D.avgTurb.toFixed(1) + ' NTU</b> — ' + lower + '% below the ' + D.turbBase.toFixed(1) + ' NTU seasonal norm.';
-    return '<div class="insight' + (big ? ' insight-lg' : '') + '">' +
+    var comp = D.complianceAll.pct, lower = D.turbLowerPct;
+    var has = comp != null && D.complianceAll.total > 0;
+    var text, stats;
+    if (has) {
+      text = 'Across the last 30 days, <b>' + comp.toFixed(1) + '%</b> of readings landed inside target range, and turbidity averaged <b>' + D.avgTurb.toFixed(1) + ' NTU</b> — ' + lower + '% below the ' + D.turbBase.toFixed(1) + ' NTU seasonal norm.';
+      stats = '<div><b>' + comp.toFixed(1) + '%</b><span>readings in range</span></div><div><b>−' + lower + '%</b><span>turbidity vs norm</span></div><div><b>' + D.volumeTotal.toLocaleString('en-US') + '</b><span>samples in 30 days</span></div>';
+    } else {
+      text = 'No readings yet. Once ESP32 stations connect, this card shows how many readings stayed inside target range and how average turbidity compares with the ' + D.turbBase.toFixed(1) + ' NTU seasonal norm.';
+      stats = '<div><b>–</b><span>readings in range</span></div><div><b>–</b><span>turbidity vs norm</span></div><div><b>' + D.volumeTotal.toLocaleString('en-US') + '</b><span>samples in 30 days</span></div>';
+    }
+    return '<div class="insight' + (big ? ' insight-lg' : '') + (has ? '' : ' is-offline') + '">' +
       '<div class="insight-top"><span class="insight-kicker">' + ic('sparkle') + '<span>Ahead of last season</span></span>' +
         '<button type="button" class="dots dots-light" data-action="info" data-info="insight" aria-label="About this insight">' + ic('dots') + '</button></div>' +
       '<p class="insight-body">' + text + '</p>' +
-      (big ? '<div class="insight-stats"><div><b>' + comp + '%</b><span>readings in range</span></div><div><b>−' + lower + '%</b><span>turbidity vs norm</span></div><div><b>' + D.volumeTotal.toLocaleString('en-US') + '</b><span>samples in 30 days</span></div></div>'
+      (big ? '<div class="insight-stats">' + stats + '</div>'
            : '<button type="button" class="insight-link" data-go="insights">Explore insights ' + ic('arrow-right') + '</button>') +
     '</div>';
   }
 
   /* ---------- sampling consistency ---------- */
   function consistencyHTML(dev, cls) {
-    var c = D.consistency[dev.id], days = c.days, n = days.length;
+    var c = D.consistency[dev.id] || { days: [], onPlan: 0, total: 0 }, days = c.days, n = days.length;
+    var uploaded = days.some(function (d) { return d.count > 0; });
     var ticks = days.map(function (d) {
-      var tip = D.fmtDay(d.start) + ' · ' + d.count + ' readings · ' + (d.onPlan ? 'on plan' : 'below plan');
+      var tip = D.fmtDay(d.start) + ' · ' + d.count + ' readings · ' + (d.onPlan ? 'on plan' : d.count > 0 ? 'below plan' : 'no upload yet');
       return '<i class="' + (d.onPlan ? 'on' : 'off') + '" data-tip="' + esc(tip) + '"></i>';
     }).join('');
-    return '<article class="card consistency ' + (cls || '') + '">' +
+    return '<article class="card consistency ' + (cls || '') + (uploaded ? '' : ' is-offline') + '">' +
       '<div class="card-top"><span class="card-kicker">' + ic('calendar') + 'Sampling consistency</span>' +
         '<button type="button" class="dots" data-action="info" data-info="consistency" aria-label="About sampling consistency">' + ic('dots') + '</button></div>' +
       '<div class="cons-big"><b>' + c.onPlan + '</b><span>/' + c.total + '</span><em>days on plan</em></div>' +
       '<div class="ticks" role="img" aria-label="' + c.onPlan + ' of ' + c.total + ' days on plan">' + ticks + '</div>' +
-      '<div class="ticks-axis"><span>' + D.fmtDay(days[0].start) + '</span><span>' + D.fmtDay(days[Math.floor(n / 2)].start) + '</span><span>' + D.fmtDay(days[n - 1].start) + '</span></div>' +
+      (n ? '<div class="ticks-axis"><span>' + D.fmtDay(days[0].start) + '</span><span>' + D.fmtDay(days[Math.floor(n / 2)].start) + '</span><span>' + D.fmtDay(days[n - 1].start) + '</span></div>' : '') +
     '</article>';
   }
 
@@ -204,14 +215,15 @@
       }).join('') + '</div>';
   }
 
-  /* ---------- empty / system states (six shared cards) ---------- */
+  /* ---------- empty / system states (six shared cards + the waiting-for-data state) ---------- */
   var ES = {
     first: { icon: 'plus', eyebrow: 'First use', title: 'Start with your first station', body: 'Add an ESP32 station or load the sample network to watch readings arrive hour by hour.', cta: 'Add a station' },
     search: { icon: 'search', eyebrow: 'No results', title: 'Nothing matches that search', body: 'Try a shorter station name, ID or parameter — or clear the search and start again.', cta: 'Clear search' },
     offline: { icon: 'wifi', eyebrow: 'Offline', title: 'You are offline', body: 'Stations keep readings on their SD card and upload them on the next sync. The dashboard will reconnect by itself.', cta: 'Retry connection' },
     error: { icon: 'alert', eyebrow: 'Error', title: 'Something went wrong', body: 'This panel could not be loaded. Your readings are safe — try once more.', cta: 'Try again' },
     done: { icon: 'check', eyebrow: 'All done', title: 'All caught up', body: 'No alerts right now — every parameter sits inside its target range.', cta: 'View insights' },
-    locked: { icon: 'lock', eyebrow: 'No permission', title: 'Admin access needed', body: 'Your role can read dashboards and alerts, but this area is limited to admins.', cta: 'Back to overview' }
+    locked: { icon: 'lock', eyebrow: 'No permission', title: 'Admin access needed', body: 'Your role can read dashboards and alerts, but this area is limited to admins.', cta: 'Back to overview' },
+    waiting: { icon: 'radio', eyebrow: 'Waiting for data', title: 'No stations online yet', body: 'None of the stations has an ESP32 device connected. Link a device and its hourly readings will appear here.', cta: 'Open stations' }
   };
   function emptyState(kind, opt) {
     var m = ES[kind] || ES.done; opt = opt || {};

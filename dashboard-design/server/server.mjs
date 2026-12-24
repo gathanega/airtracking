@@ -177,7 +177,7 @@ async function handleSettings(req, res) {
     if (serialized.length > 180000) { sendJson(res, 413, { error: 'Settings document is too large.' }); return; }
     const invalid = validateSettings(incoming);
     if (invalid) { sendJson(res, 400, { error: invalid }); return; }
-    const doc = Object.assign({}, incoming, { version: 1 });
+    const doc = Object.assign({}, incoming, { version: incoming.version === 1 ? 1 : 2 });
     const now = new Date().toISOString();
     db.prepare('INSERT INTO app_settings (id, json, updated_at, updated_by) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, updated_by = excluded.updated_by')
       .run(JSON.stringify(doc), now, user.email);

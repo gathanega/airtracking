@@ -95,10 +95,10 @@ on phones the brand tile presses in on tap.
 | View | What it shows |
 | --- | --- |
 | **Overview** | Station chips, water-quality score gauge, hero chart (up to 24 hourly bars; DO / pH / Turbidity tabs), active alerts, six parameter cards with 24-hour sparklines, 30-day trend chart (7 / 14 / 30 days, all six parameters, hover + touch tooltip), “ahead of last season” insight card, sampling-consistency ticks, recent measurements table and station quick list. |
-| **Insights** | Water-quality index gauge, insight card, sampling consistency, sampling volume per day, rule-based quality outlook (“Run prediction”), station compliance bars and the 7 / 30-day averages table. |
+| **Insights** | Water-quality index gauge, insight card, sampling consistency, sampling volume per day, quality outlook, station compliance bars and the 7 / 30-day averages table. While offline, values stay blank, the outlook shows *Pending* and prediction is disabled until readings arrive. |
 | **Live map** | Real Esri satellite / street basemaps of Kota Malang, one pin per station placed from its coordinates, **drag to pan** (grab / grabbing cursor on desktop, finger drag on touch, clamped to the image edges), zoom in / out (1×–1.6×) / reset, selected-station card, searchable station sheet. Panning moves the basemap and pins together while pins keep their size and stay clickable; dragging from a pin pans instead of opening its card. Pins are not hard-coded to pixels: the map is fitted to the frame (covered plus a pan margin — 12 % on wide frames, 6 % on tall phone frames) and pins are positioned by lat/lng, so adding or removing a station adds or removes its pin. Each floating pin label picks the side that keeps it inside the frame and clear of the title, controls, attribution line and other pins (wide frames are lifted slightly so bottom pins never collide with the attribution). |
-| **Stations** | Stat strip (stations, attention, battery, SD queue) and one device card per station with the latest six readings, battery, firmware, coordinates, calibration note, CSV export and “Open station”. Counts, chips and cards follow the station list in Settings. |
-| **Alerts** | Filter chips (All / Out of range / Watch), alert cards that jump to that station + parameter trend, and a normal-ranges reference panel. |
+| **Stations** | Stat strip (stations, attention, battery, SD queue) and one device card per station with the latest six readings, battery, firmware, coordinates, calibration note, CSV export and “Open station”. Offline stations show blank readings and “Not connected yet · no battery”. Counts, chips and cards follow the station list in Settings. |
+| **Alerts** | Filter chips (All / Out of range / Watch), alert cards that jump to that station + parameter trend, and a normal-ranges reference panel. No alerts are raised while stations are offline. |
 | **Settings** | `#/settings` — tabbed workspace (see below): Stations, Networks, Live map, ESP credentials, and Access (admins only). |
 
 ## Settings
@@ -114,7 +114,7 @@ the **More** sheet. Who sees what depends on the signed-in role.
 | **ESP credentials** | Ingest endpoint (URL, HTTP/MQTT, interval 60–86400 s, MQTT topic pattern) and a per-station ingest key (`atk_…`) that can be revealed, copied or rotated (with confirm). Each card includes a firmware JSON snippet that never contains the key or WiFi password. Rotating a key here is separate from the Laravel device hash. |
 | **Access** | Admin only. Lists users, creates accounts (name, email, password ≥ 10, role), changes roles, bans/unbans and deletes users (with confirm); shows the role → permission matrix. |
 
-Changes are saved to `localStorage` (`at.settings.v1`) instantly and synced to
+Changes are saved to `localStorage` (`at.settings.v2`) instantly and synced to
 the auth server with a debounced `PUT /api/settings` when one is present (the
 sync pill shows *Synced*, *Saving…*, *Read-only* or *Saved in this browser*).
 
@@ -144,10 +144,10 @@ sync pill shows *Synced*, *Saving…*, *Read-only* or *Saved in this browser*).
 - The login card only shows the email and password fields — accounts are never
   listed or pre-filled on the sign-in page; use the seeded credentials above to
   sign in.
-- Signing out clears `at.settings.v1` so one user's cached secrets never leak to
+- Signing out clears `at.settings.v2` so one user's cached secrets never leak to
   the next; a viewer's browser cache is replaced by the redacted server copy.
 
-Global behaviour: light / dark theme, CSV export of the 30-day hourly history
+Global behaviour: light / dark theme, CSV export of the 30-day hourly history (header only until a station uploads readings)
 per station, desktop search over stations and parameters (`/` focuses it),
 toasts, bottom sheets on phone, `localStorage` persistence for theme, station,
 trend range and map style, and `prefers-reduced-motion` support.
@@ -357,36 +357,41 @@ DESIGN.md                  palette, layout, tab micro-interaction spec and desig
 
 ## Data and Airtracking mapping
 
-Everything is computed **in the browser** from a deterministic seeded generator
-(`assets/js/data.js`), anchored to the current hour, so the numbers stay
-plausible whenever the page is opened. It is a front-end simulation of the
-Laravel app, not live telemetry.
+The dashboard ships with **12 named monitoring stations** along the Brantas river
+corridor in Kota Malang, each placed at its exact coordinates in `assets/js/data.js`
+and `server/seed.mjs`. Settings documents are version 2 (`version: 2`); older
+v1 settings are migrated to these 12 stations on load while keeping map and ESP
+preferences.
 
-- **Stations** follow the built-in sample set: `AIR-01` Kolam Utama (retention
-  pond), `AIR-02` Embung Sampel (sample reservoir), `AIR-03` Sungai Brantas
-  Jodipan (river stream), `AIR-04` Selokan Kampus (campus canal), with
-  approximate coordinates around Kota Malang.
-- **Parameters and default limits:** pH 6.5 – 8.5, EC ≤ 1500 µS/cm,
-  TDS ≤ 500 ppm, dissolved oxygen ≥ 5 mg/L, temperature 20 – 32 °C, turbidity
+- **Stations** (id — name — lat, lng):
+  `AIR-01` Jembatan Pasar Dinoyo (-7.935782, 112.609212),
+  `AIR-02` Bantaran Vinolia (-7.939337, 112.611580),
+  `AIR-03` Jembatan Vinolia (-7.939572, 112.611890),
+  `AIR-04` Bantaran Jatimulyo (-7.941945, 112.612740),
+  `AIR-05` Kali Brantas Gang 5 (-7.942863, 112.612661),
+  `AIR-06` Kali Brantas Dinoyo (-7.943456, 112.612777),
+  `AIR-07` Bantaran Dinoyo Timur (-7.943979, 112.612935),
+  `AIR-08` Sungai Brantas Suhat (-7.949051, 112.615677),
+  `AIR-09` Jembatan Soekarno-Hatta (-7.949585, 112.616027),
+  `AIR-10` Bantaran Polinema (-7.944383, 112.613993),
+  `AIR-11` Bantaran Soekarno-Hatta (-7.949555, 112.616010),
+  `AIR-12` Kali Brantas Penanggungan (-7.951871, 112.619215).
+- **Offline by default:** no station has an ESP32 connected yet, so `history`,
+  `last`, `status`, `alerts`, compliance, averages and score are empty/blank and
+  the sidebar reads *12 stations — none online*. The map pins read
+  *Offline · no reading*. Readings, status, alerts and compliance will be
+  computed from real uploads once the data layer in `assets/js/data.js` is wired
+  to the Airtracking API.
+- **Parameters and default limits:** pH 6.5 — 8.5, EC ≤ 1500 µS/cm,
+  TDS ≤ 500 ppm, dissolved oxygen ≥ 5 mg/L, temperature 20 — 32 °C, turbidity
   ≤ 5 NTU. These mirror `GET /api/public/limits` defaults and the admin limits
   page (`/admin/limits`).
-- **Status rules:** outside a limit → `crit` (“Out of range” / “Alert”); within
-  10 % of a limit → `warn` (“Watch”); otherwise `ok` (“Normal”).
-- **Water-quality score:** starts at 100, −8.6 per out-of-range parameter,
-  −4.3 per watch parameter (so a single out-of-range reading gives 91.4).
-- **History:** 721 scheduled hourly slots per station over 30 days (720
-  completed hours + the current hour), with diurnal and seasonal variation,
-  station-specific events and realistic upload gaps; gaps are skipped, so each
-  station stores roughly 675–705 readings. Days with fewer than 22 of 24
-  scheduled readings count as “off plan” for sampling consistency.
-- **Insights:** sampling volume (expected 96 readings/day = 24 h × 4 stations),
-  rule-based outlook percentages, compliance (watch readings count half) and
-  averages are all derived from the generated history.
-- **CSV export** mirrors the 30-day history table (`measured_at`, then `ph`,
-  `ec`, `tds`, `do`, `temp`, `turb`) as a client-side download.
-- **Prediction** is the firmware’s simple logistic baseline, labelled as
-  rule-based — not a trained ML model (COD/TSS models come later, as in the
-  repo).
+- **Status rules (for uploaded readings):** outside a limit → `crit` (“Out of
+  range” / “Alert”); within 10 % of a limit → `warn` (“Watch”); otherwise `ok`
+  (“Normal”). Stations without a reading stay `off`.
+- **CSV export** keeps the 30-day history table header (`measured_at`, then
+  `ph`, `ec`, `tds`, `do`, `temp`, `turb`); rows appear as real uploads are wired
+  in.
 
 ## Map imagery and credits
 
@@ -411,14 +416,13 @@ tiles.
 
 ## Notes and limitations
 
-- No Laravel backend connection: alerts, history, compliance and predictions are
-  simulated from the same parameters and rules as the Laravel baseline predictor. To go live,
-  replace the data layer in `assets/js/data.js` with calls to the Airtracking
-  API. The companion auth server covers dashboard login, roles and shared
-  settings only; it does not replace Laravel's `/admin` pages or store
-  measurements.
+- No Laravel backend connection: stations start offline with no readings, alerts,
+  compliance or predictions. To go live, replace the data layer in
+  `assets/js/data.js` with calls to the Airtracking API. The companion auth
+  server covers dashboard login, roles and shared settings only; it does not
+  replace Laravel's `/admin` pages or store measurements.
 - Preferences are stored in `localStorage` under `at.theme`, `at.station`,
-  `at.days`, `at.mapStyle` and `at.settings.v1`.
+  `at.days`, `at.mapStyle` and `at.settings.v2`.
 - Station ingest keys live in the companion server's settings document and are
   unrelated to the hashed device credentials in Laravel's `devices` table.
 - The satellite/street imagery is a point-in-time export (not a live tile

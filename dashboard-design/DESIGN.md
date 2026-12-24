@@ -418,9 +418,9 @@ Run through this list before shipping a UI change.
 
 **Content & honesty**
 
-- [ ] Simulated readings are labelled as simulated; predictions are labelled rule-based.
+- [ ] Offline stations show blank values, no alerts, no compliance and no score; the map pin reads “Offline · no reading”.
 - [ ] Map attribution is present and readable on both shells.
-- [ ] CSV export and the 30-day history count still work after template edits.
+- [ ] CSV export and the 30-day history table still work after template edits.
 - [ ] Login and Settings follow the role rules: hidden tabs are not rendered,
       disabled inputs are `disabled`, and no key/password appears in the viewer DOM.
 - [ ] Settings forms show inline errors, keep focus states visible, and sync

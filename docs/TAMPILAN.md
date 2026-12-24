@@ -26,7 +26,7 @@ Status selalu disertai simbol dan teks, bukan warna saja.
 
 ## Shell desktop web (≥ 1080 px)
 
-- **Sidebar 266 px** (236 px pada 1080–1180 px): logo dan wordmark, navigasi Workspace (Overview, Quality insights, Live map, Stations, Alerts), kartu **Network** berisi status keempat stasiun, tautan peta, dan status sinkron terakhir.
+- **Sidebar 266 px** (236 px pada 1080–1180 px): logo dan wordmark, navigasi Workspace (Overview, Quality insights, Live map, Stations, Alerts), kartu **Network** berisi status ke-12 stasiun, tautan peta, dan status sinkron terakhir.
 - **Topbar 68 px:** judul halaman, pencarian stasiun dan parameter (pintasan `/`), tombol tema, muat ulang, **Export CSV**, dan tombol menu bermerek.
 - **Konten:** grid kartu putih dengan sudut membulat; navigasi tab memakai pil biru dengan indikator geser.
 

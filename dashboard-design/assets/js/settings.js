@@ -35,15 +35,15 @@
 
   function defaultNetworks() {
     return [
-      { id: 'net-1', ssid: 'Lab Airtracking', password: 'lab-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 1, stations: ['AIR-01', 'AIR-02', 'AIR-03', 'AIR-04'], note: 'Lab riset — sinyal kuat di semua titik.' },
-      { id: 'net-2', ssid: 'Fakultas Teknik', password: 'teknik-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 2, stations: ['AIR-01', 'AIR-04'], note: 'Cadangan saat jadwal kuliah.' },
-      { id: 'net-3', ssid: 'Hotspot Lapangan', password: '', security: 'open', band: '2.4 GHz', hidden: false, priority: 3, stations: ['AIR-02', 'AIR-03'], note: 'Hotspot petugas untuk lokasi sungai & embung.' }
+      { id: 'net-1', ssid: 'Lab Airtracking', password: 'lab-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 1, stations: ['AIR-01', 'AIR-02', 'AIR-03', 'AIR-04', 'AIR-05', 'AIR-06'], note: 'Lab riset — sinyal kuat di semua titik.' },
+      { id: 'net-2', ssid: 'Fakultas Teknik', password: 'teknik-air-2026', security: 'wpa2', band: '2.4 GHz', hidden: false, priority: 2, stations: ['AIR-07', 'AIR-08', 'AIR-09', 'AIR-10'], note: 'Cadangan saat jadwal kuliah.' },
+      { id: 'net-3', ssid: 'Hotspot Lapangan', password: '', security: 'open', band: '2.4 GHz', hidden: false, priority: 3, stations: ['AIR-11', 'AIR-12'], note: 'Hotspot petugas untuk lokasi sungai & embung.' }
     ];
   }
 
   function defaults() {
     return {
-      version: 1,
+      version: 2,
       stations: D.devices.map(function (d) {
         return {
           id: d.id, name: d.name, loc: d.loc, kind: d.kind, place: d.place || 'Kota Malang',
@@ -61,15 +61,20 @@
   function num(v, fallback) { return typeof v === 'number' && isFinite(v) ? v : fallback; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+  function round6(v) { return Math.round(v * 1e6) / 1e6; }
+
   /* Normalise any persisted/remote document against the current defaults. */
   function normalize(raw) {
     var def = defaults(), out = def;
     if (!raw || typeof raw !== 'object') return out;
 
+    /* v1 documents carried the old 4-station sample network; start fresh with the
+       12 surveyed river points while keeping map and ESP preferences. */
+    var legacy = raw.version !== 2;
     var PIN_SIDES = ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'];
     var byId = Object.create(null), defById = Object.create(null);
     def.stations.forEach(function (d) { defById[d.id] = d; });
-    (Array.isArray(raw.stations) ? raw.stations : []).forEach(function (s) {
+    (legacy || !Array.isArray(raw.stations) ? [] : raw.stations).forEach(function (s) {
       if (!s || typeof s !== 'object') return;
       var id = String(s.id == null ? '' : s.id).trim().slice(0, 32);
       if (id.length < 2 || byId[id]) return;
@@ -83,8 +88,8 @@
         loc: str(s.loc, d.loc, 32),
         kind: str(s.kind, d.kind, 60),
         place: str(s.place, d.place, 60),
-        lat: clamp(num(s.lat, d.lat), MAP_BOUNDS.latMin, MAP_BOUNDS.latMax),
-        lng: clamp(num(s.lng, d.lng), MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax),
+        lat: round6(clamp(num(s.lat, d.lat), MAP_BOUNDS.latMin, MAP_BOUNDS.latMax)),
+        lng: round6(clamp(num(s.lng, d.lng), MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax)),
         pinW: PIN_SIDES.indexOf(s.pinW) >= 0 ? s.pinW : d.pinW,
         pinT: PIN_SIDES.indexOf(s.pinT) >= 0 ? s.pinT : d.pinT,
         active: s.active !== false,
@@ -92,13 +97,14 @@
         tokenRotatedAt: typeof s.tokenRotatedAt === 'string' ? s.tokenRotatedAt : null
       };
     });
-    out.stations = (Array.isArray(raw.stations) ? raw.stations : []).map(function (s) {
+    var source = legacy || !Array.isArray(raw.stations) ? [] : raw.stations;
+    out.stations = source.map(function (s) {
       var x = s && typeof s.id === 'string' ? byId[s.id.trim().slice(0, 32)] : null;
       return x && typeof x === 'object' ? x : null;
     }).filter(Boolean).slice(0, 50);
-    if (!out.stations.length) out.stations = def.stations;
+    if (!out.stations.length) out.stations = defaults().stations;
 
-    if (Array.isArray(raw.networks)) {
+    if (!legacy && Array.isArray(raw.networks)) {
       out.networks = raw.networks.filter(function (n) { return n && typeof n === 'object' && typeof n.ssid === 'string'; }).slice(0, 200).map(function (n, i) {
         return {
           id: str(n.id, 'net-' + (i + 1), 40) || ('net-' + (i + 1)),
@@ -245,8 +251,8 @@
       var s = station(id); if (!s) return;
       var PIN_SIDES = ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'];
       ['name', 'loc', 'kind', 'place'].forEach(function (k) { if (typeof patch[k] === 'string' && patch[k].trim()) s[k] = patch[k].trim().slice(0, k === 'name' ? 100 : 60); });
-      if (typeof patch.lat === 'number' && isFinite(patch.lat)) s.lat = Math.round(clamp(patch.lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax) * 10000) / 10000;
-      if (typeof patch.lng === 'number' && isFinite(patch.lng)) s.lng = Math.round(clamp(patch.lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax) * 10000) / 10000;
+      if (typeof patch.lat === 'number' && isFinite(patch.lat)) s.lat = round6(clamp(patch.lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax));
+      if (typeof patch.lng === 'number' && isFinite(patch.lng)) s.lng = round6(clamp(patch.lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax));
       if (PIN_SIDES.indexOf(patch.pinW) >= 0) s.pinW = patch.pinW;
       if (PIN_SIDES.indexOf(patch.pinT) >= 0) s.pinT = patch.pinT;
       persist();
@@ -265,8 +271,8 @@
         loc: String(data.loc || '').trim().slice(0, 32) || ('LOK-' + (n < 10 ? '0' + n : n)),
         kind: String(data.kind || '').trim().slice(0, 60) || 'Monitoring station',
         place: String(data.place || '').trim().slice(0, 60) || 'Kota Malang',
-        lat: Math.round(clamp(lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax) * 10000) / 10000,
-        lng: Math.round(clamp(lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax) * 10000) / 10000,
+        lat: round6(clamp(lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax)),
+        lng: round6(clamp(lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax)),
         pinW: ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'].indexOf(data.pinW) >= 0 ? data.pinW : 'top',
         pinT: ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'].indexOf(data.pinT) >= 0 ? data.pinT : 'top',
         active: true,
@@ -308,8 +314,8 @@
       }
       if (coords) Object.keys(coords).forEach(function (id) {
         var s = station(id), c = coords[id]; if (!s || !c) return;
-        if (typeof c.lat === 'number' && isFinite(c.lat)) s.lat = Math.round(clamp(c.lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax) * 10000) / 10000;
-        if (typeof c.lng === 'number' && isFinite(c.lng)) s.lng = Math.round(clamp(c.lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax) * 10000) / 10000;
+        if (typeof c.lat === 'number' && isFinite(c.lat)) s.lat = round6(clamp(c.lat, MAP_BOUNDS.latMin, MAP_BOUNDS.latMax));
+        if (typeof c.lng === 'number' && isFinite(c.lng)) s.lng = round6(clamp(c.lng, MAP_BOUNDS.lngMin, MAP_BOUNDS.lngMax));
       });
       persist();
     },

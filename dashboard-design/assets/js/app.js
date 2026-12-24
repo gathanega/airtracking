@@ -87,7 +87,7 @@
     var badge = document.getElementById('alertBadge'); if (badge) { badge.textContent = D.alerts.length; badge.hidden = !D.alerts.length; }
     var badgeM = document.getElementById('alertBadgeM'); if (badgeM) { badgeM.textContent = D.alerts.length; badgeM.hidden = !D.alerts.length; }
     var sn = document.getElementById('sideNetwork'); if (sn) sn.innerHTML = V.sideNetwork();
-    var sd = document.getElementById('sideSync'); if (sd) sd.textContent = D.fmtAgo(D.END_H);
+    var sd = document.getElementById('sideSync'); if (sd) { var on = 0; D.devices.forEach(function (d) { if (D.online(d)) on++; }); sd.textContent = on ? on + ' of ' + D.devices.length + ' online' : D.devices.length + ' stations · none online'; }
     mHead.innerHTML = V.mHead(state);
     mTabs.querySelectorAll('.m-tab-pill [data-go]').forEach(function (b) {
       var on = b.dataset.go === state.view; b.classList.toggle('is-active', on);
@@ -336,7 +336,7 @@
     });
     toast.promise(job, {
       loading: 'Preparing CSV for ' + dev.name + '…',
-      success: function (d) { return 'Exported ' + d.id + ' · ' + D.history(d.id).length + ' hourly readings'; },
+      success: function (d) { var n = D.history(d.id).length; return 'Exported ' + d.id + ' · ' + (n ? n + ' hourly readings' : 'no readings yet'); },
       error: 'Export failed — try again'
     }).catch(function () { });
   }
@@ -456,18 +456,83 @@
         items.forEach(function (o) { if (o !== it) s += overlap(box, [o.px - dr, o.py - dr, dr * 2, dr * 2]) * 6; });
         placed.forEach(function (p) { s += overlap(box, p) * 3; });
         fixed.forEach(function (p) { s += overlap(box, p) * 8; });
-        if (side !== it.pref) s += 1;
+        if (side !== it.pref && side !== it.best) s += 1;
         if (s < bestS) { bestS = s; best = side; }
       });
       var br = rectOf(it, best); placed.push([br[0], br[1], it.w, it.h]);
       it.best = best;
     });
+    /* Push any remaining label/tag/dot collisions outward from the cluster centre:
+       survey points can sit a few pixels apart, so side choice alone is not enough. */
+    var clusters = [];
     items.forEach(function (it) {
-      PIN_CLASSES.forEach(function (c) { it.pin.classList.remove('pin-' + c); });
-      it.pin.classList.add('pin-' + it.best);
+      var r = rectOf(it, it.best), box = [r[0], r[1], it.w, it.h], prev = null;
+      for (var i = 0; i < clusters.length; i++) {
+        var c = clusters[i];
+        if (overlap(box, [c[0] - 26, c[1] - 26, c[2] + 52, c[3] + 52]) > 0) { prev = c; break; }
+      }
+      if (!prev) { clusters.push(box); it.shift = [0, 0]; }
+      else {
+        var dx = it.px - (prev[0] + prev[2] / 2), dy = it.py - (prev[1] + prev[3] / 2);
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { dx = 1; dy = 1; }
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        it.shift = [dx / len, dy / len];
+      }
     });
-  }
-  function mapLimits() {
+    var col = function (a, b) {
+      var x = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]);
+      var y = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+      return x > 0 && y > 0 ? x * y : 0;
+    };
+    for (var pass = 0; pass < 60; pass++) {
+      var boxes = items.map(function (it) {
+        var r = rectOf(it, it.best);
+        return [r[0] + it.shift[0] * it.dist, r[1] + it.shift[1] * it.dist, it.w, it.h];
+      });
+      var moved = false;
+      items.forEach(function (a, i) {
+        var A = boxes[i], push = [0, 0];
+        fixed.forEach(function (f) {
+          if (!col(A, f)) return;
+          var ox = Math.min(A[0] + A[2], f[0] + f[2]) - Math.max(A[0], f[0]);
+          var oy = Math.min(A[1] + A[3], f[1] + f[3]) - Math.max(A[1], f[1]);
+          if (ox < oy) push[0] += (A[0] + A[2] / 2 < f[0] + f[2] / 2 ? -1 : 1) * (ox + 2);
+          else push[1] += (A[1] + A[3] / 2 < f[1] + f[3] / 2 ? -1 : 1) * (oy + 2);
+        });
+        items.forEach(function (b, j) {
+          if (i === j) return;
+          var B = boxes[j], dot = [b.px - dr, b.py - dr, dr * 2, dr * 2], c1 = col(A, B), c2 = col(A, dot);
+          if (c1 > c2 && c1 > 0) {
+            var ox = Math.min(A[0] + A[2], B[0] + B[2]) - Math.max(A[0], B[0]);
+            var oy = Math.min(A[1] + A[3], B[1] + B[3]) - Math.max(A[1], B[1]);
+            if (ox < oy) push[0] += (A[0] + A[2] / 2 < B[0] + B[2] / 2 ? -1 : 1) * (ox + 2);
+            else push[1] += (A[1] + A[3] / 2 < B[1] + B[3] / 2 ? -1 : 1) * (oy + 2);
+          } else if (c2 > 0) {
+            var ox2 = Math.min(A[0] + A[2], dot[0] + dot[2]) - Math.max(A[0], dot[0]);
+            var oy2 = Math.min(A[1] + A[3], dot[1] + dot[3]) - Math.max(A[1], dot[1]);
+            if (ox2 < oy2) push[0] += (A[0] + A[2] / 2 < b.px ? -1 : 1) * (ox2 + 2);
+            else push[1] += (A[1] + A[3] / 2 < b.py ? -1 : 1) * (oy2 + 2);
+          }
+        });
+        if (push[0] || push[1]) {
+          a.shift[0] += push[0] * .35; a.shift[1] += push[1] * .35;
+          a.dist = Math.sqrt(a.shift[0] * a.shift[0] + a.shift[1] * a.shift[1]);
+          if (a.dist > 16) { a.shift[0] = a.shift[0] / a.dist * 16; a.shift[1] = a.shift[1] / a.dist * 16; }
+          moved = true;
+        }
+      });
+      if (!moved) break;
+    }
+    /* Keep every label inside the frame (including wide labels near the edges). */
+    items.forEach(function (it) {
+      var r = rectOf(it, it.best), x = r[0] + it.shift[0], y = r[1] + it.shift[1];
+      var dx = Math.max(0, padX - x) + Math.min(0, W - padX - (x + it.w));
+      var dy = Math.max(0, padT - y) + Math.min(0, H - padB - (y + it.h));
+      it.shift[0] += dx; it.shift[1] += dy;
+      it.pin.style.setProperty('--lx', (it.shift[0] * z).toFixed(1) + 'px');
+      it.pin.style.setProperty('--ly', (it.shift[1] * z).toFixed(1) + 'px');
+    });
+  }  function mapLimits() {
     var wrap = document.getElementById('mapWrap'); if (!wrap) return { x: 0, y: 0 };
     var bg = document.getElementById('mapBg');
     var sw = bg ? bg.offsetWidth : wrap.clientWidth, sh = bg ? bg.offsetHeight : wrap.clientHeight;
@@ -476,10 +541,13 @@
   }
   function applyMapZoom(keepLabels) {
     var wrap = document.getElementById('mapWrap'); if (!wrap) return;
-    var lim = mapLimits();
+    var lim = mapLimits(), W = wrap.clientWidth, H = wrap.clientHeight;
     state.mapPanX = Math.round(Math.max(-lim.x, Math.min(lim.x, state.mapPanX)) * 100) / 100;
     state.mapPanY = Math.round(Math.max(-lim.y, Math.min(lim.y, state.mapPanY)) * 100) / 100;
     wrap.style.setProperty('--mzoom', state.mapZoom);
+    wrap.classList.toggle('is-zoomed', state.mapZoom > 1.05);
+    wrap.classList.toggle('pad-title', !isMobile() && W / H < 2.2);
+    wrap.classList.toggle('compact-title', W / H < 2.2);
     wrap.classList.toggle('can-pan', lim.x > 0.5 || lim.y > 0.5);
     var tf = 'translate3d(' + state.mapPanX + 'px,' + state.mapPanY + 'px,0) scale(' + state.mapZoom + ')';
     ['mapBg', 'mapPins'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.transform = tf; });
@@ -579,7 +647,7 @@
   function openMoreSheet() {
     openSheet('<h3 class="sheet-title">More</h3>' + accountStrip() +
       '<div class="sheet-list">' +
-        '<button type="button" class="sheet-row" data-sheet-go="devices"><span class="sr-ic">' + U.ic('radio') + '</span><span class="sr-t">All stations</span><span class="sr-sub">' + D.devices.length + ' active</span>' + U.ic('chevron-right') + '</button>' +
+        '<button type="button" class="sheet-row" data-sheet-go="devices"><span class="sr-ic">' + U.ic('radio') + '</span><span class="sr-t">All stations</span><span class="sr-sub">' + D.devices.length + ' mapped · 0 online</span>' + U.ic('chevron-right') + '</button>' +
         '<button type="button" class="sheet-row" data-sheet-go="insights"><span class="sr-ic">' + U.ic('chart') + '</span><span class="sr-t">Quality insights</span><span class="sr-sub">30-day view</span>' + U.ic('chevron-right') + '</button>' +
         '<button type="button" class="sheet-row" data-sheet-go="settings"><span class="sr-ic">' + U.ic('settings') + '</span><span class="sr-t">Settings</span><span class="sr-sub">Networks · map · ESP</span>' + U.ic('chevron-right') + '</button>' +
         '<button type="button" class="sheet-row" data-sheet-act="export"><span class="sr-ic">' + U.ic('download') + '</span><span class="sr-t">Export CSV</span><span class="sr-sub">' + U.esc(D.deviceById(state.station).name) + '</span>' + U.ic('chevron-right') + '</button>' +
@@ -587,7 +655,7 @@
         '<a class="sheet-row" href="https://github.com/gathanega/airtracking" target="_blank" rel="noopener"><span class="sr-ic">' + U.ic('sparkle') + '</span><span class="sr-t">About Airtracking</span><span class="sr-sub">v0.3.1</span>' + U.ic('external') + '</a>' +
         '<button type="button" class="sheet-row" data-action="states"><span class="sr-ic">' + U.ic('table') + '</span><span class="sr-t">Interface states</span><span class="sr-sub">6 at a glance</span>' + U.ic('chevron-right') + '</button>' +
       '</div>' +
-      '<p class="sheet-note">Airtracking · Water Quality Control dashboard for the water-quality platform (Laravel 13 + ESP32). Readings here are simulated in your browser from the built-in sample stations — connect the <code>/api/public</code> endpoints to go live.</p>', 'sheet-more');
+      '<p class="sheet-note">Airtracking · Water Quality Control dashboard for the water-quality platform (Laravel 13 + ESP32). The 12 surveyed stations on the Brantas river corridor show offline until an ESP32 device connects and uploads readings through the <code>/api/public</code> endpoints.</p>', 'sheet-more');
   }
   function stationRows(q) {
     q = (q || '').trim().toLowerCase();
@@ -596,14 +664,14 @@
     return rows.map(function (d) {
       return '<button type="button" class="sheet-row st-pick' + (d.id === (state.mapSel || state.station) ? ' is-sel' : '') + '" data-pick-station="' + d.id + '">' +
         '<span class="sn-dot sev-' + d.worst + '"></span><span class="sr-t"><b>' + U.esc(d.name) + '</b><small>' + U.esc(d.id) + ' · ' + U.esc(d.loc) + ' · ' + U.esc(d.kind) + '</small></span>' +
-        '<span class="sp-val"><b>' + D.fmt('do', d.last.do) + '</b><small>mg/L DO</small></span>' + U.statusPill(d.worst, true) + '</button>';
+        '<span class="sp-val"><b>' + (d.last && d.last.do != null ? D.fmt('do', d.last.do) : '–') + '</b><small>' + (d.last ? 'mg/L DO' : 'offline') + '</small></span>' + U.statusPill(d.worst, true) + '</button>';
     }).join('');
   }
   function openStationSheet(focusSearch) {
     openSheet('<h3 class="sheet-title">' + (focusSearch ? 'Find a station' : 'Stations in Kota Malang') + '</h3>' +
       '<label class="sheet-search">' + U.ic('search') + '<input id="sheetSearchInput" type="search" placeholder="Search station, ID or location code…" autocomplete="off" aria-label="Search stations"></label>' +
       '<div class="sheet-list" id="sheetStations">' + stationRows('') + '</div>' +
-      '<p class="sheet-note">Pin positions use approximate coordinates around Kota Malang.</p>', 'sheet-stations');
+      '<p class="sheet-note">Pins sit on six-decimal survey points along the Brantas river corridor in Kota Malang.</p>', 'sheet-stations');
     setTimeout(function () {
       var i = document.getElementById('sheetSearchInput'); if (!i) return;
       i.addEventListener('input', function () { document.getElementById('sheetStations').innerHTML = stationRows(i.value); });
@@ -614,7 +682,7 @@
     var map = {
       score: { t: 'Water quality score', b: '<p>The score starts at <b>100</b>. Every parameter outside its normal range lowers it by <b>8.6 points</b>; a parameter inside the warning zone (within 10% of a limit) lowers it by <b>4.3 points</b>.</p><p>Ranges are Airtracking’s defaults: pH 6.5–8.5, EC ≤ 1500 µS/cm, TDS ≤ 500 ppm, DO ≥ 5 mg/L, temperature 20–32 °C, turbidity ≤ 5 NTU. Admins can tune them at <code>/admin/limits</code>.</p>' },
       consistency: { t: 'Sampling consistency', b: '<p>A day counts as <b>on plan</b> when the station delivers at least 22 of its 24 scheduled hourly readings. The last 30 days are shown, with today pro-rated by the hours elapsed.</p><p>Gaps usually mean the station was switched off for maintenance or out of Wi-Fi range — firmware buffers readings on its microSD card and uploads them on the next cycle.</p>' },
-      insight: { t: 'Ahead of last season', b: '<p>A 30-day roll-up across every station: the share of parameter readings inside target range and the average turbidity compared with the <b>' + D.turbBase.toFixed(1) + ' NTU</b> seasonal norm used for the sample stations.</p>' },
+      insight: { t: 'Ahead of last season', b: '<p>A 30-day roll-up across every station: the share of parameter readings inside target range and the average turbidity compared with the <b>' + D.turbBase.toFixed(1) + ' NTU</b> seasonal norm for the Brantas river corridor.</p>' },
     }[kind];
     if (!map) return;
     openSheet('<h3 class="sheet-title">' + map.t + '</h3><div class="sheet-body">' + map.b + '</div><button type="button" class="btn btn-primary btn-block" data-sheet-close>Got it</button>', 'sheet-info');
@@ -859,6 +927,8 @@
 
   function runPrediction(btn) {
     if (btn.disabled) return;
+    var dev = D.deviceById(state.station);
+    if (!dev || !D.online(dev)) { toast('No live readings yet — connect an ESP32 station to run the outlook.', { type: 'info' }); return; }
     fxBtn(btn, 'busy');
     var card = btn.closest('.in-outlook');
     if (card) { card.classList.remove('is-done'); void card.offsetWidth; }
@@ -1025,7 +1095,7 @@
   function updateLoginCount() {
     var el = document.getElementById('loginStationCount'); if (el) el.textContent = D.devices.length;
     var c = document.getElementById('loginStationCopy');
-    if (c) c.textContent = 'Hourly water-quality monitoring for ' + D.devices.length + ' ESP32 ' + (D.devices.length === 1 ? 'station' : 'stations') + ' across Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.';
+    if (c) c.textContent = 'Hourly water-quality monitoring mapped across ' + D.devices.length + ' ' + (D.devices.length === 1 ? 'station' : 'stations') + ' along the Brantas river corridor in Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.';
   }
   function stationRemoved(id) {
     if (state.station === id) { state.station = D.devices[0].id; savePref('station', state.station); }

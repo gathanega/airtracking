@@ -160,9 +160,9 @@
           <span class="login-word"><b>air<span>tracking</span></b><small>Water Quality Control</small></span>
         </div>
         <h1>Clear water,<br><span>one calm console.</span></h1>
-        <p id="loginStationCopy">Hourly water-quality monitoring for 4 ESP32 stations across Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.</p>
+        <p id="loginStationCopy">Hourly water-quality monitoring mapped across 12 stations along the Brantas river corridor in Kota Malang — pH, EC, TDS, dissolved oxygen, temperature and turbidity in one workspace.</p>
         <div class="login-facts" aria-hidden="true">
-          <div><b id="loginStationCount">4</b><span>stations</span></div>
+          <div><b id="loginStationCount">12</b><span>stations</span></div>
           <div><b>6</b><span>parameters</span></div>
           <div><b>1h</b><span>cadence</span></div>
         </div>
@@ -218,15 +218,15 @@
       </nav>
 
       <div class="side-card">
-        <div class="side-card-head"><span class="side-kicker">Network</span><span class="side-live"><i></i>Live</span></div>
+        <div class="side-card-head"><span class="side-kicker">Network</span><span class="side-live is-off"><i></i>Offline</span></div>
         <div class="sn-list" id="sideNetwork"></div>
         <a class="side-card-link" href="#/map" data-go="map"><svg class="ic" aria-hidden="true"><use href="#i-map"></use></svg><span>Open Kota Malang map</span><svg class="ic ic-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
       </div>
 
       <div class="side-foot">
-        <div class="side-sync"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg><span>Last station sync <b id="sideSync">just now</b></span></div>
+        <div class="side-sync"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg><span>Stations <b id="sideSync">none online</b></span></div>
         <div class="side-user" id="sideUser"></div>
-        <div class="side-credit" id="sideCredit">Airtracking · Water Quality Control · readings are simulated in your browser.</div>
+        <div class="side-credit" id="sideCredit">Airtracking · Water Quality Control · readings arrive when ESP32 stations connect.</div>
       </div>
     </aside>
 

@@ -1,11 +1,13 @@
 /*
- * Airtracking · sample data layer
- * Mirrors the shape of the Laravel API (/api/public/devices, /history, /limits, /predict)
- * and the built-in station set (Kota Malang), generated deterministically in the browser
- * so the dashboard works with or without a server.
+ * Airtracking · station data layer
+ * Mirrors the shape of the Laravel API (/api/public/devices, /history, /limits)
+ * and holds the built-in station set along the Brantas river corridor in Lowokwaru,
+ * Kota Malang (twelve named points, one per surveyed coordinate).
  *
- * Stations are dynamic: add / remove a station and every derived rollup (history,
- * status, alerts, consistency, volume, compliance, prediction) is recomputed in place.
+ * Every station starts offline: no ESP32 device is linked yet, so it has no
+ * history, latest reading, alert or score. Adding, renaming or removing a station
+ * updates the station list and the derived rollups (consistency, volume,
+ * compliance) in place, ready for readings to arrive.
  */
 (function () {
   'use strict';
@@ -26,7 +28,8 @@
   var ST = {
     ok:   { sym: '✓', label: 'Normal',       short: 'Normal' },
     warn: { sym: '!', label: 'Watch',        short: 'Watch' },
-    crit: { sym: '▲', label: 'Out of range', short: 'Out of range' }
+    crit: { sym: '▲', label: 'Out of range', short: 'Out of range' },
+    off:  { sym: '–', label: 'Offline',      short: 'Offline' }
   };
 
   /* ---------- helpers ---------- */
@@ -43,14 +46,14 @@
     return 'ok';
   }
   function fmt(k, v) { return v == null ? '–' : Number(v).toFixed(LIM[k].dec); }
-  function fmtVal(k, v) { return fmt(k, v) + (LIM[k].unit ? ' ' + LIM[k].unit : ''); }
+  function fmtVal(k, v) { return v == null ? '–' : fmt(k, v) + (LIM[k].unit ? ' ' + LIM[k].unit : ''); }
   function rangeText(k) {
     var p = LIM[k];
     if (p.sides === 'lh') return p.lo + ' – ' + p.hi + (p.unit ? ' ' + p.unit : '');
     if (p.sides === 'h') return '≤ ' + p.hi + (p.unit ? ' ' + p.unit : '');
     return '≥ ' + p.lo + (p.unit ? ' ' + p.unit : '');
   }
-  /* ---------- deterministic noise ---------- */
+  /* ---------- deterministic helpers (suggested points for newly added stations) ---------- */
   function mulberry32(a) {
     return function () {
       a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -65,121 +68,34 @@
     return h >>> 0;
   }
 
-  function ramp(h, span, hold) {
-    if (h >= span) return 0;
-    if (h <= hold) return 1;
-    var x = (span - h) / (span - hold);
-    return x * x * (3 - 2 * x);
-  }
-  function bump(h, center, width) {
-    var d = Math.abs(h - center);
-    if (d >= width) return 0;
-    var x = 1 - d / width;
-    return x * x * (3 - 2 * x);
-  }
-
-  /* ---------- stations (built-in set) ---------- */
+  /* ---------- stations (built-in set) ----------
+   * Twelve surveyed points along the Brantas in Lowokwaru, north to south.
+   * pinW = preferred label side on the wide (landscape) basemap, pinT on the tall crop.
+   */
   var DEVICES = [
-    {
-      id: 'AIR-01', name: 'Kolam Utama', loc: 'LOK-01', kind: 'Retention pond', place: 'Kota Malang',
-      battery: 78, cal_ph: null, cal_ec: null, sd_pending: 0, fw: '0.3.1',
-      lat: -7.9784, lng: 112.6341, pinW: 'left', pinT: 'top', seed: 2026, phase: 0.4,
-      profile: { turbBase: 2.02, doOff: -0.06, phOff: 0.01, ecBase: 468, tempOff: -0.05,
-        events: { doRamp: { amp: 3.02, span: 40, hold: 2 }, turbBump: { amp: 6.7, center: 15, width: 24 }, phDip: 0.24, ecBoost: 165, tempDip: 0.55 },
-        gaps: [[98, 106], [212, 219], [402, 408], [636, 645]] }
-    },
-    {
-      id: 'AIR-02', name: 'Embung Sampel', loc: 'LOK-02', kind: 'Sample reservoir', place: 'Kota Malang',
-      battery: 67, cal_ph: null, cal_ec: null, sd_pending: 0, fw: '0.3.1',
-      lat: -7.9220, lng: 112.5990, pinW: 'right', pinT: 'right', seed: 77, phase: 2.1,
-      profile: { turbBase: 2.58, doOff: -0.04, phOff: 0.06, ecBase: 548, tempOff: 0.05,
-        events: { doRamp: { amp: 2.50, span: 26, hold: 1 }, turbBump: { amp: 1.6, center: 18, width: 18 } },
-        gaps: [[60, 67], [268, 275], [520, 527]] }
-    },
-    {
-      id: 'AIR-03', name: 'Sungai Brantas Jodipan', loc: 'LOK-03', kind: 'River stream', place: 'Kota Malang',
-      battery: 56, cal_ph: null, cal_ec: null, sd_pending: 0, fw: '0.3.1',
-      lat: -7.9843, lng: 112.6395, pinW: 'bottom-right', pinT: 'left', seed: 314, phase: 3.6,
-      profile: { turbBase: 2.40, doOff: 0.10, phOff: 0.11, ecBase: 628, tempOff: 0.10,
-        events: {},
-        gaps: [[30, 35], [330, 338]] }
-    },
-    {
-      id: 'AIR-04', name: 'Selokan Kampus', loc: 'LOK-04', kind: 'Campus canal', place: 'Kota Malang',
-      battery: 45, cal_ph: null, cal_ec: null, sd_pending: 0, fw: '0.3.1',
-      lat: -7.9528, lng: 112.6140, pinW: 'top', pinT: 'top', seed: 909, phase: 5.0,
-      profile: { turbBase: 2.52, doOff: -0.14, phOff: -0.05, ecBase: 462, tempOff: 0.18,
-        events: { turbRamp: { amp: 2.28, span: 32, hold: 0 }, doRamp: { amp: 0.55, span: 20, hold: 0 } },
-        gaps: [[20, 29], [100, 110], [250, 255], [470, 476], [590, 600]] }
-    }
+    { id: 'AIR-01', name: 'Jembatan Pasar Dinoyo',      loc: 'LOK-01', kind: 'River bridge', place: 'Tlogomas, Lowokwaru',    lat: -7.935782, lng: 112.609212, pinW: 'left',         pinT: 'top' },
+    { id: 'AIR-02', name: 'Bantaran Vinolia',           loc: 'LOK-02', kind: 'Riverbank',    place: 'Dinoyo, Lowokwaru',       lat: -7.939337, lng: 112.611580, pinW: 'left',         pinT: 'left' },
+    { id: 'AIR-03', name: 'Jembatan Vinolia',           loc: 'LOK-03', kind: 'River bridge', place: 'Dinoyo, Lowokwaru',       lat: -7.939572, lng: 112.611890, pinW: 'right',        pinT: 'right' },
+    { id: 'AIR-04', name: 'Bantaran Jatimulyo',         loc: 'LOK-04', kind: 'Riverbank',    place: 'Jatimulyo, Lowokwaru',    lat: -7.941945, lng: 112.612740, pinW: 'left',         pinT: 'left' },
+    { id: 'AIR-05', name: 'Kali Brantas Gang 5',        loc: 'LOK-05', kind: 'River stream', place: 'Dinoyo, Lowokwaru',       lat: -7.942863, lng: 112.612661, pinW: 'left',         pinT: 'left' },
+    { id: 'AIR-06', name: 'Kali Brantas Dinoyo',        loc: 'LOK-06', kind: 'River stream', place: 'Dinoyo, Lowokwaru',       lat: -7.943456, lng: 112.612777, pinW: 'bottom-right', pinT: 'right' },
+    { id: 'AIR-07', name: 'Bantaran Dinoyo Timur',      loc: 'LOK-07', kind: 'Riverbank',    place: 'Dinoyo, Lowokwaru',       lat: -7.943979, lng: 112.612935, pinW: 'right',        pinT: 'top' },
+    { id: 'AIR-08', name: 'Sungai Brantas Suhat',       loc: 'LOK-08', kind: 'River stream', place: 'Ketawanggede, Lowokwaru', lat: -7.949051, lng: 112.615677, pinW: 'top',          pinT: 'top' },
+    { id: 'AIR-09', name: 'Jembatan Soekarno-Hatta',    loc: 'LOK-09', kind: 'River bridge', place: 'Ketawanggede, Lowokwaru', lat: -7.949585, lng: 112.616027, pinW: 'right',        pinT: 'right' },
+    { id: 'AIR-10', name: 'Bantaran Polinema',          loc: 'LOK-10', kind: 'Riverbank',    place: 'Dinoyo, Lowokwaru',       lat: -7.944383, lng: 112.613993, pinW: 'right',        pinT: 'bottom-right' },
+    { id: 'AIR-11', name: 'Bantaran Soekarno-Hatta',    loc: 'LOK-11', kind: 'Riverbank',    place: 'Ketawanggede, Lowokwaru', lat: -7.949555, lng: 112.616010, pinW: 'bottom',       pinT: 'left' },
+    { id: 'AIR-12', name: 'Kali Brantas Penanggungan',  loc: 'LOK-12', kind: 'River stream', place: 'Penanggungan, Klojen',    lat: -7.951871, lng: 112.619215, pinW: 'bottom-right', pinT: 'bottom-right' }
   ];
 
   var NOW = Date.now();
   var END_H = Math.floor(NOW / HOUR) * HOUR;     // readings are aligned to the hour
-  var N = 30 * 24 + 1;                           // 721 hourly samples = 30 days
   var DAYS = 30;
-
-  /* ---------- generate hourly readings ---------- */
-  function genHistory(dev) {
-    var r = mulberry32(dev.seed), p = dev.profile, ev = p.events || {}, out = [];
-    function noise() { return (r() + r() + r() + r() - 2); } // ~[-2, 2]
-    for (var i = 0; i < N; i++) {
-      var t = END_H - (N - 1 - i) * HOUR;
-      var hAgo = N - 1 - i;
-      var skip = false;
-      for (var g = 0; g < p.gaps.length; g++) { if (hAgo >= p.gaps[g][0] && hAgo <= p.gaps[g][1]) { skip = true; break; } }
-      if (skip) continue;
-
-      var d = new Date(t), h = d.getHours() + d.getMinutes() / 60;
-      var diurnal = Math.sin((h - 8) / 24 * Math.PI * 2);       // peaks ~14:00
-      var season = Math.sin((i / 24) / DAYS * Math.PI * 2 * 1.05 + dev.phase);
-      var n1 = noise(), n2 = noise(), n3 = noise(), n4 = noise(), n5 = noise(), n6 = noise();
-
-      var doEv = (ev.doRamp ? ev.doRamp.amp * ramp(hAgo, ev.doRamp.span, ev.doRamp.hold) : 0)
-               + (ev.doRamp && dev.id === 'AIR-01' ? 0.10 * bump(hAgo, 9, 5) : 0);
-      var turbEv = (ev.turbBump ? ev.turbBump.amp * bump(hAgo, ev.turbBump.center, ev.turbBump.width) : 0)
-                 + (ev.turbRamp ? ev.turbRamp.amp * ramp(hAgo, ev.turbRamp.span, ev.turbRamp.hold) : 0);
-      var phDip = (ev.phDip || 0) * (ev.doRamp ? ramp(hAgo, ev.doRamp.span, ev.doRamp.hold) : 0);
-      var ecBoost = (ev.ecBoost || 0) * (ev.doRamp ? ramp(hAgo, ev.doRamp.span, ev.doRamp.hold) : 0);
-      var tempDip = (ev.tempDip || 0) * (ev.doRamp ? ramp(hAgo, ev.doRamp.span, ev.doRamp.hold) : 0);
-
-      var ph = 7.34 + p.phOff + 0.08 * diurnal + 0.11 * season - phDip + 0.045 * n1;
-      var ec = p.ecBase + 26 * season + ecBoost + 11 * n2;
-      var tds = ec * 0.5;
-      var dop = 7.22 + p.doOff - 0.40 * diurnal + 0.22 * season - doEv + 0.09 * n3;
-      var temp = 27.2 + p.tempOff + 1.25 * diurnal + 0.45 * season - tempDip + 0.11 * n4;
-      var turb = p.turbBase + 0.30 * diurnal + 0.16 * season + turbEv + 0.26 * n5 + 0.08 * n6;
-
-      out.push({
-        t: t,
-        measured_at: new Date(t).toISOString(),
-        ph: +ph.toFixed(2),
-        ec: Math.round(ec),
-        tds: Math.round(tds),
-        do: +dop.toFixed(2),
-        temp: +temp.toFixed(1),
-        turb: +turb.toFixed(1)
-      });
-    }
-    return out;
-  }
-
-  function worst(st) {
-    var r = 'ok';
-    K.forEach(function (k) { if (st && st[k] === 'crit') r = 'crit'; else if (st && st[k] === 'warn' && r !== 'crit') r = 'warn'; });
-    return r;
-  }
-  function scoreOf(st) {
-    var s = 100;
-    K.forEach(function (k) { if (st[k] === 'crit') s -= 8.6; else if (st[k] === 'warn') s -= 4.3; });
-    return Math.max(0, +s.toFixed(1));
-  }
-  function deviceById(id) { for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i].id === id) return DEVICES[i]; return null; }
+  var SLOTS_PER_DAY = 24;                        // hourly upload schedule
 
   /* ---------- derived state (rebuilt whenever the station list changes) ---------- */
   var HISTORY = {}, LAST = {}, STATUS = {}, CONSISTENCY = {}, COMPLIANCE = {}, ALERTS = [];
   var VOLUME = [], VOLUME_TOTAL = 0, VOLUME_MAX = 0, VOLUME_CAP = 0;
-  var COMPLIANCE_ALL = { good: 0, total: 0, pct: 100 }, AVG_TURB = 0, TURB_LOWER_PCT = 0, AVG_COMPLIANCE = 100;
+  var COMPLIANCE_ALL = { good: 0, total: 0, pct: null }, AVG_TURB = 0, TURB_LOWER_PCT = 0, AVG_COMPLIANCE = null;
   var turbBase = 3.4;
 
   function history(id) { return HISTORY[id] || []; }
@@ -187,58 +103,50 @@
   function windowHours(id, hours) { var h = HISTORY[id] || []; return h.filter(function (r) { return r.t > END_H - hours * HOUR; }); }
   function windowDays(id, days) { var h = HISTORY[id] || []; return h.filter(function (r) { return r.t > END_H - days * DAY; }); }
 
-  /* ---------- alerts derived from the latest snapshot ---------- */
-  function alertCopy(dev, k, sev) {
-    var lim = LIM[k], v = dev.last[k], s = sev;
-    if (k === 'do') {
-      return s === 'crit'
-        ? { title: 'Low dissolved oxygen', body: 'Down to ' + fmt(k, v) + ' mg/L, below the ' + lim.lo.toFixed(2) + ' mg/L minimum.' }
-        : { title: 'Dissolved oxygen dipping', body: 'At ' + fmt(k, v) + ' mg/L, close to the ' + lim.lo.toFixed(2) + ' mg/L minimum.' };
-    }
-    if (k === 'turb') {
-      return s === 'crit'
-        ? { title: 'High turbidity', body: 'Up to ' + fmt(k, v) + ' NTU, above the ' + lim.hi.toFixed(1) + ' NTU limit.' }
-        : { title: 'Turbidity near limit', body: 'At ' + fmt(k, v) + ' NTU, approaching the ' + lim.hi.toFixed(1) + ' NTU limit.' };
-    }
-    if (k === 'ph') {
-      var low = v < lim.lo;
-      return s === 'crit'
-        ? { title: low ? 'pH below range' : 'pH above range', body: 'Reading ' + fmt(k, v) + ', outside the ' + lim.lo + '–' + lim.hi + ' target band.' }
-        : { title: low ? 'pH drifting low' : 'pH drifting high', body: 'Reading ' + fmt(k, v) + ', near the edge of the ' + lim.lo + '–' + lim.hi + ' target band.' };
-    }
-    if (k === 'ec') {
-      return s === 'crit'
-        ? { title: 'Conductivity spiking', body: 'Up to ' + fmt(k, v) + ' µS/cm, above the ' + lim.hi + ' µS/cm limit.' }
-        : { title: 'Conductivity rising', body: 'At ' + fmt(k, v) + ' µS/cm, close to the ' + lim.hi + ' µS/cm limit.' };
-    }
-    if (k === 'tds') {
-      return s === 'crit'
-        ? { title: 'TDS above range', body: 'Up to ' + fmt(k, v) + ' ppm, above the ' + lim.hi + ' ppm limit.' }
-        : { title: 'TDS climbing', body: 'At ' + fmt(k, v) + ' ppm, close to the ' + lim.hi + ' ppm limit.' };
-    }
-    return { title: lim.full + (s === 'crit' ? ' out of range' : ' nearing limit'), body: 'Reading ' + fmtVal(k, v) + ' · target ' + rangeText(k) + '.' };
+  function worst(st) {
+    if (!st) return 'off';
+    var r = 'off';
+    K.forEach(function (k) {
+      var s = st[k];
+      if (s === 'crit') r = 'crit';
+      else if (s === 'warn' && r !== 'crit') r = 'warn';
+      else if (s === 'ok' && r === 'off') r = 'ok';
+    });
+    return r;
   }
+  function scoreOf(st) {
+    if (!st) return null;
+    var any = false, s = 100;
+    K.forEach(function (k) {
+      if (st[k] == null) return;
+      any = true;
+      if (st[k] === 'crit') s -= 8.6; else if (st[k] === 'warn') s -= 4.3;
+    });
+    return any ? Math.max(0, +s.toFixed(1)) : null;
+  }
+  function online(d) { return !!(d && d.last && d.status); }
+  function deviceById(id) { for (var i = 0; i < DEVICES.length; i++) if (DEVICES[i].id === id) return DEVICES[i]; return null; }
 
   /* ---------- 30-day rollups ---------- */
   function freshness(endTs) {
-    // simulated plan adherence: a day is "on plan" when the station delivered at least 22 hourly readings
-    // (today is pro-rated against the hours elapsed so far)
     var days = [], todayStart = startOfDay(endTs == null ? END_H : endTs);
     for (var d = DAYS - 1; d >= 0; d--) {
-      var s = todayStart - d * DAY, e = s + DAY;
-      days.push({ start: s, end: e, label: new Date(s).toISOString(), count: 0 });
+      var s = todayStart - d * DAY;
+      days.push({ start: s, end: s + DAY, label: new Date(s).toISOString(), count: 0 });
     }
     return days;
   }
   function complianceOf(rows) {
     var total = 0, good = 0;
     rows.forEach(function (r) { K.forEach(function (k) { total++; var s = status(k, r[k]); if (s === 'ok') good++; else if (s === 'warn') good += 0.5; }); });
-    return { good: good, total: total, pct: total ? good / total * 100 : 100 };
+    return { good: good, total: total, pct: total ? good / total * 100 : null };
   }
 
   /* ---------- prediction (rule-based, same idea as the Laravel baseline predictor) ---------- */
   function predict(id) {
-    var dev = deviceById(id), pen = 0;
+    var dev = deviceById(id);
+    if (!dev || !dev.last || !dev.status) return { id: id, label: null, probs: [], model: 'Rule-based baseline', basis_ts: null };
+    var pen = 0;
     K.forEach(function (k) { var s = dev.status[k]; pen += s === 'crit' ? 2 : s === 'warn' ? 0.8 : 0; });
     var sc = [2.2 - pen * 1.1, 0.8 + Math.min(pen, 2.2) * 0.5 - Math.abs(pen - 1.4) * 0.2, -0.6 + pen * 0.9];
     var ex = sc.map(Math.exp), sm = ex.reduce(function (a, b) { return a + b; }, 0), labels = ['Good', 'Watch', 'Polluted'];
@@ -248,113 +156,46 @@
   }
 
   function recompute() {
-    HISTORY = {}; LAST = {}; STATUS = {};
+    HISTORY = {}; LAST = {}; STATUS = {}; ALERTS.length = 0;
     DEVICES.forEach(function (dev) {
-      var hist = genHistory(dev);
-      HISTORY[dev.id] = hist;
-      var l = hist[hist.length - 1];
-      var last = { ts: new Date(l.measured_at).getTime() };
-      var st = {};
-      K.forEach(function (k) { last[k] = l[k]; st[k] = status(k, l[k]); });
-      LAST[dev.id] = last; STATUS[dev.id] = st;
-      dev.last = last; dev.lastSeen = last.ts; dev.status = st;
-      dev.cal_ph = new Date(NOW - 8 * DAY).toISOString();
-      dev.cal_ec = new Date(NOW - 8 * DAY).toISOString();
-      dev.sd_pending = 0;
-      dev.worst = worst(st);
-      dev.score = scoreOf(st);
-    });
-
-    ALERTS.length = 0;
-    DEVICES.forEach(function (dev) {
-      K.forEach(function (k) {
-        var s = dev.status[k];
-        if (s === 'ok') return;
-        var c = alertCopy(dev, k, s);
-        ALERTS.push({
-          id: dev.id + '-' + k, device: dev.id, deviceName: dev.name, param: k,
-          severity: s, title: c.title, body: c.body, at: dev.last.ts, icon: k
-        });
-      });
-    });
-    ALERTS.sort(function (a, b) {
-      var rank = { crit: 0, warn: 1 };
-      if (rank[a.severity] !== rank[b.severity]) return rank[a.severity] - rank[b.severity];
-      return Date.parse(b.at) - Date.parse(a.at);
+      HISTORY[dev.id] = [];
+      LAST[dev.id] = null; STATUS[dev.id] = null;
+      dev.last = null; dev.lastSeen = null; dev.status = null;
+      dev.worst = 'off'; dev.score = null;
     });
 
     CONSISTENCY = {};
     DEVICES.forEach(function (dev) {
-      var days = freshness(), map = {};
-      days.forEach(function (x) { map[x.start] = x; });
-      history(dev.id).forEach(function (r) { var s = startOfDay(r.t); if (map[s]) map[s].count++; });
+      var days = freshness();
       days.forEach(function (x) {
-        var expected = x.start === startOfDay(END_H) ? (new Date(END_H).getHours() + 1) : 24;
-        x.expected = expected;
-        x.onPlan = x.count >= Math.max(0, Math.min(22, expected - 2));
+        x.expected = x.start === startOfDay(END_H) ? (new Date(END_H).getHours() + 1) : SLOTS_PER_DAY;
+        x.onPlan = false;
       });
-      CONSISTENCY[dev.id] = { days: days, onPlan: days.filter(function (x) { return x.onPlan; }).length, total: days.length };
+      CONSISTENCY[dev.id] = { days: days, onPlan: 0, total: days.length };
     });
 
-    /* daily volume across all stations */
+    /* daily volume across all stations: 30 complete days, nothing collected yet */
     VOLUME = freshness(END_H - DAY);
-    var volMap = {};
-    VOLUME.forEach(function (x) { volMap[x.start] = x; x.count = 0; });
-    DEVICES.forEach(function (dev) { history(dev.id).forEach(function (r) { var s = startOfDay(r.t); if (volMap[s]) volMap[s].count++; }); });
-    VOLUME_TOTAL = VOLUME.reduce(function (a, x) { return a + x.count; }, 0);
-    VOLUME_MAX = DEVICES.length * 24 * DAYS;
-    VOLUME_CAP = DEVICES.length * 24;
+    VOLUME.forEach(function (x) { x.count = 0; });
+    VOLUME_TOTAL = 0;
+    VOLUME_MAX = DEVICES.length * SLOTS_PER_DAY * DAYS;
+    VOLUME_CAP = DEVICES.length * SLOTS_PER_DAY;
 
-    /* 30-day compliance rollups (all stations + per station) */
-    var allRows = [];
-    DEVICES.forEach(function (d) { allRows = allRows.concat(history(d.id)); });
-    COMPLIANCE_ALL = complianceOf(allRows);
+    COMPLIANCE_ALL = complianceOf([]);
     COMPLIANCE = {};
-    DEVICES.forEach(function (d) { COMPLIANCE[d.id] = complianceOf(history(d.id)); });
-
-    var turbSum = 0, turbN = 0;
-    allRows.forEach(function (r) { turbSum += r.turb; turbN++; });
-    AVG_TURB = turbN ? turbSum / turbN : 0;
-    TURB_LOWER_PCT = Math.max(0, Math.round((1 - AVG_TURB / turbBase) * 100));
-
-    var tot = 0, good = 0;
-    DEVICES.forEach(function (d) { tot += COMPLIANCE[d.id].total; good += COMPLIANCE[d.id].good; });
-    AVG_COMPLIANCE = tot ? good / tot * 100 : 100;
+    DEVICES.forEach(function (d) { COMPLIANCE[d.id] = complianceOf([]); });
+    AVG_TURB = 0; TURB_LOWER_PCT = 0; AVG_COMPLIANCE = null;
     publish();
   }
 
   /* ---------- station add / remove ---------- */
-  function makeProfile(id) {
-    var h = hash32('station:' + id), r = mulberry32(h);
-    function between(a, b) { return a + (b - a) * r(); }
-    var events = {};
-    if (r() < 0.55) events.doRamp = { amp: +between(1.2, 3.2).toFixed(2), span: Math.round(between(18, 42)), hold: Math.round(between(0, 2)) };
-    if (r() < 0.5) events.turbBump = { amp: +between(0.8, 3.4).toFixed(1), center: Math.round(between(10, 22)), width: Math.round(between(12, 22)) };
-    if (r() < 0.35) events.phDip = +between(0.08, 0.22).toFixed(2);
-    if (r() < 0.3) events.ecBoost = Math.round(between(60, 160));
-    if (r() < 0.3) events.tempDip = +between(0.2, 0.55).toFixed(2);
-    var gaps = [], n = 1 + Math.floor(r() * 4);
-    for (var i = 0; i < n; i++) { var start = Math.round(between(12, 650)); gaps.push([start, start + Math.round(between(3, 9))]); }
-    return {
-      seed: h % 1000000,
-      phase: +(r() * 6.283).toFixed(2),
-      profile: {
-        turbBase: +between(2.1, 2.9).toFixed(2), doOff: +between(-0.14, 0.12).toFixed(2),
-        phOff: +between(-0.07, 0.12).toFixed(2), ecBase: Math.round(between(440, 640)),
-        tempOff: +between(-0.1, 0.2).toFixed(2), events: events, gaps: gaps
-      }
-    };
-  }
   function addDevice(st) {
     var existing = st && deviceById(st.id);
     if (existing) return existing;
-    var g = makeProfile(st.id);
     var dev = {
       id: st.id, name: st.name || st.id, loc: st.loc || '', kind: st.kind || 'Monitoring station', place: st.place || 'Kota Malang',
-      battery: typeof st.battery === 'number' ? st.battery : 55 + (hash32('bat:' + st.id) % 40),
-      cal_ph: null, cal_ec: null, sd_pending: 0, fw: '0.3.1',
-      lat: st.lat, lng: st.lng, pinW: st.pinW || 'top', pinT: st.pinT || 'top',
-      seed: g.seed, phase: g.phase, profile: g.profile
+      lat: st.lat, lng: st.lng, pinW: st.pinW || 'top', pinT: st.pinT || 'top', active: st.active !== false,
+      last: null, lastSeen: null, status: null, worst: 'off', score: null
     };
     DEVICES.push(dev);
     return dev;
@@ -401,6 +242,7 @@
     return dayMonth(ts);
   }
   function ago(ts) {
+    if (ts == null) return 'Not yet';
     var s = Math.max(0, Math.round((Date.now() - ts) / 1000));
     if (s < 45) return 'just now';
     var m = Math.round(s / 60);
@@ -411,7 +253,7 @@
   }
   function longDate(ts) { var d = new Date(ts); return WEEKDAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_LONG[d.getMonth()]; }
 
-  /* CSV export for a station */
+  /* CSV export for a station (header only until readings arrive) */
   function csv(id) {
     var rows = history(id), lines = ['measured_at,' + K.join(',')];
     rows.forEach(function (r) { lines.push([r.measured_at].concat(K.map(function (k) { return r[k]; })).join(',')); });
@@ -421,7 +263,7 @@
   /* Place the next station on a free point inside the map bounds (deterministic per index). */
   function suggestPoint(index) {
     var r = mulberry32(hash32('pin:' + index)), latMin = -7.996, latMax = -7.912, lngMin = 112.592, lngMax = 112.648;
-    return { lat: +(latMin + r() * (latMax - latMin)).toFixed(4), lng: +(lngMin + r() * (lngMax - lngMin)).toFixed(4) };
+    return { lat: +(latMin + r() * (latMax - latMin)).toFixed(6), lng: +(lngMin + r() * (lngMax - lngMin)).toFixed(6) };
   }
 
   /* Malang basemap exports (assets/img/malang-{wide,tall}-{sat,street}.jpg).
@@ -439,7 +281,7 @@
     NOW: NOW, END_H: END_H,
     devices: DEVICES, alerts: ALERTS,
     status: status, fmt: fmt, fmtVal: fmtVal, rangeText: rangeText,
-    worst: worst, scoreOf: scoreOf, deviceById: deviceById, history: history, lastN: lastN,
+    worst: worst, scoreOf: scoreOf, online: online, deviceById: deviceById, history: history, lastN: lastN,
     windowHours: windowHours, windowDays: windowDays,
     consistency: CONSISTENCY, volume: VOLUME, volumeTotal: VOLUME_TOTAL, volumeMax: VOLUME_MAX, volumeCap: VOLUME_CAP,
     compliance: COMPLIANCE, complianceAll: COMPLIANCE_ALL, avgCompliance: AVG_COMPLIANCE,
