@@ -474,7 +474,7 @@
     var z = state.mapZoom;
     return { x: Math.max(0, (z * sw - wrap.clientWidth) / 2), y: Math.max(0, (z * sh - wrap.clientHeight) / 2) };
   }
-  function applyMapZoom() {
+  function applyMapZoom(keepLabels) {
     var wrap = document.getElementById('mapWrap'); if (!wrap) return;
     var lim = mapLimits();
     state.mapPanX = Math.round(Math.max(-lim.x, Math.min(lim.x, state.mapPanX)) * 100) / 100;
@@ -486,7 +486,7 @@
     wrap.querySelectorAll('[data-zoom]').forEach(function (b) {
       var d = b.dataset.zoom; if (d === 'in') b.disabled = state.mapZoom >= 1.6; if (d === 'out') b.disabled = state.mapZoom <= 1;
     });
-    layoutMapLabels();
+    if (!keepLabels) layoutMapLabels();
   }
   function zoomBy(dir) {
     var z = dir === 'in' ? state.mapZoom + 0.15 : dir === 'out' ? state.mapZoom - 0.15 : defaultZoom();
@@ -514,13 +514,13 @@
       }
       if (e.cancelable) e.preventDefault();
       state.mapPanX = drag.px + dx; state.mapPanY = drag.py + dy;
-      applyMapZoom();
+      applyMapZoom(true);   /* keep label sides steady while the map is in motion; re-place once on release */
     }, { passive: false });
     function endPan(e) {
       if (!drag || (e && e.pointerId !== drag.id)) return;
       var d = drag; drag = null;
       d.wrap.classList.remove('is-panning'); document.body.classList.remove('is-panning-map');
-      if (d.moved) { suppressUntil = Date.now() + 280; try { d.wrap.releasePointerCapture(d.id); } catch (err) { } }
+      if (d.moved) { suppressUntil = Date.now() + 280; try { d.wrap.releasePointerCapture(d.id); } catch (err) { } applyMapZoom(); }
     }
     root.addEventListener('pointerup', endPan); root.addEventListener('pointercancel', endPan);
     root.addEventListener('click', function (e) {

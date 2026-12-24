@@ -283,7 +283,10 @@ are hidden, sheets and cards jump instead of travelling).
 - **Map pan** — drag any open part of the map with a mouse (`.map-wrap.can-pan`
   shows `cursor: grab`, switching to `grabbing` and `.is-panning` while
   dragging) or one finger (`touch-action: none`). Basemap and pins share one
-  `translate3d(px, py, 0) scale(z)`; movement is clamped to the covered image
+  `translate3d(px, py, 0) scale(z)`; both layers drop their transform transition
+  while `.is-panning` (listed after `.is-fitted .map-pins` so the pins never lag
+  behind the basemap), and pin label sides stay steady during the drag and are
+  re-scored once on release. Movement is clamped to the covered image
   edges and a drag suppresses the click so pins only open their card on a
   plain click. Controls, glass buttons, the station card / sheet handles and
   its scroll area are excluded from the pan. Reset re-centres the map. Pin
