@@ -53,7 +53,7 @@
 #define AP_FALLBACK_FAILS 3        // gagal WiFi berturut-turut sebelum AP dibuka otomatis
 #define AP_FALLBACK_MS    (5UL * 60UL * 1000UL)    // lama AP otomatis (hemat baterai)
 #define AP_SWITCH_IDLE_MS (30UL * 60UL * 1000UL)   // switch AP masih ON tapi 30 menit tanpa aktivitas: AP ditutup (hemat baterai)
-#define USE_AP_BTN_HOLD   0        // 1 = tombol UKUR ditahan BTN_AP_HOLD_MS juga membuka AP (cadangan bila switch belum terpasang)
+#define USE_AP_BTN_HOLD   1        // 1 = tombol UKUR ditahan BTN_AP_HOLD_MS juga membuka AP (sesuai panduan web)
 #define BTN_AP_HOLD_MS    3000
 #define NTP_RESYNC_S      (7UL * 86400UL)
 

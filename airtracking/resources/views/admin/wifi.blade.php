@@ -32,12 +32,12 @@
 <section class="panel">
   <h2 style="margin-bottom:10px">Langkah setup di lapangan</h2>
   <ol class="st">
-    <li>Tahan tombol konfigurasi alat 3 detik sampai WiFi <code>AirTrack-…</code> muncul di HP.</li>
-    <li>Sambungkan HP ke WiFi tersebut (kata sandi AP ada di firmware; ganti sebelum alat dipasang).</li>
+    <li>Tahan tombol UKUR alat 3 detik (atau geser switch AP ke ON) sampai WiFi <code>AirTrack-…</code> muncul di HP.</li>
+    <li>Sambungkan HP ke WiFi tersebut (kata sandi AP dibuat otomatis per alat dan tampil di LCD/Serial monitor alat).</li>
     <li>Halaman setup terbuka sendiri. Bila tidak, buka <code>http://192.168.4.1</code>.</li>
     <li>Tekan Pindai, pilih WiFi lokasi, isi kata sandinya.</li>
     <li>Isi ID alat, credential, dan alamat server (atau tempel konfigurasi dari kotak di bawah), lalu Simpan.</li>
-    <li>Alat restart ke mode Internet. Di dashboard publik, “Sinkron terakhir” harus berubah ke “baru saja”.</li>
+    <li>Bila AP dibuka lewat tombol/otomatis, alat restart ke mode Internet. Bila lewat switch, geser switch AP ke OFF. Di dashboard publik, “Sinkron terakhir” harus berubah ke “baru saja”.</li>
   </ol>
 </section>
 
@@ -48,9 +48,9 @@
       <select id="w_dev"><option value="">Pilih alat</option>
         @foreach ($devices as $d)<option value="{{ $d->code }}" data-loc="{{ $d->location_code }}">{{ $d->code }} · {{ $d->name }}</option>@endforeach
       </select></label>
-    <label>Alamat server<input id="w_host" value="{{ url('/api/ingest') }}" placeholder="https://domain-anda/api/ingest atau host MQTT"></label>
+    <label>Alamat server<input id="w_host" value="{{ url('/api/ingest') }}" placeholder="https://domain-anda/api/ingest"></label>
     <label>Protokol<select id="w_pro"><option value="http">HTTP</option><option value="mqtt">MQTT</option></select></label>
-    <label>Interval kirim (detik)<input id="w_iv" type="number" min="10" value="300"></label>
+    <label>Interval kirim (detik, 60–86.400)<input id="w_iv" type="number" min="60" max="86400" step="1" value="300"></label>
   </div>
   <div class="err" id="w_err" role="alert"></div>
   <button class="btn" id="w_go" type="button">Buat konfigurasi</button>
@@ -62,19 +62,36 @@
 </section>
 
 <script>
-document.getElementById('w_go').onclick = function () {
-  var $ = function (i) { return document.getElementById(i); }, sel = $('w_dev'), opt = sel.options[sel.selectedIndex];
-  var host = $('w_host').value.trim(), pro = $('w_pro').value, iv = Math.max(10, parseInt($('w_iv').value, 10) || 300);
-  if (!sel.value) { $('w_err').textContent = 'Pilih alat terlebih dahulu'; $('w_out').hidden = true; return; }
-  if (!host) { $('w_err').textContent = 'Isi alamat server'; $('w_out').hidden = true; return; }
-  $('w_err').textContent = '';
-  var o = { device_id: sel.value, loc: opt.getAttribute('data-loc'), proto: pro, server: host, interval_s: iv };
-  if (pro === 'mqtt') o.topic = 'airtracking/' + sel.value + '/data';
-  $('w_json').textContent = JSON.stringify(o, null, 2); $('w_out').hidden = false;
-};
-document.getElementById('w_copy').onclick = function () {
-  var b = this, t = document.getElementById('w_json').textContent;
-  navigator.clipboard.writeText(t).then(function () { var o = b.textContent; b.textContent = 'Tersalin'; setTimeout(function () { b.textContent = o; }, 1300); });
-};
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, host = $('w_host'), pro = $('w_pro');
+  var httpUrl = host.value;
+  pro.addEventListener('change', function () {
+    if (pro.value === 'mqtt') {
+      host.placeholder = 'mqtts://broker-anda:8883';
+      if (/^https?:\/\//i.test(host.value.trim())) host.value = '';
+    } else {
+      host.placeholder = 'https://domain-anda/api/ingest';
+      if (!host.value.trim()) host.value = httpUrl;
+    }
+    $('w_out').hidden = true; $('w_err').textContent = '';
+  });
+  $('w_go').onclick = function () {
+    var sel = $('w_dev'), opt = sel.options[sel.selectedIndex];
+    var hostVal = host.value.trim(), proVal = pro.value;
+    var iv = parseInt($('w_iv').value, 10);
+    iv = Math.min(86400, Math.max(60, isFinite(iv) ? iv : 300));
+    if (!sel.value) { $('w_err').textContent = 'Pilih alat terlebih dahulu'; $('w_out').hidden = true; return; }
+    if (!hostVal) { $('w_err').textContent = proVal === 'mqtt' ? 'Isi host broker MQTT (mis. mqtts://broker-anda:8883)' : 'Isi alamat server'; $('w_out').hidden = true; return; }
+    if (proVal === 'mqtt' && /^https?:\/\//i.test(hostVal)) { $('w_err').textContent = 'Alamat MQTT berupa host broker (mqtts://host:port), bukan URL HTTP'; $('w_out').hidden = true; return; }
+    $('w_err').textContent = '';
+    var o = { device_id: sel.value, loc: opt.getAttribute('data-loc'), proto: proVal, server: hostVal, interval_s: iv };
+    if (proVal === 'mqtt') o.topic = 'airtracking/' + sel.value + '/data';
+    $('w_json').textContent = JSON.stringify(o, null, 2); $('w_out').hidden = false;
+  };
+  $('w_copy').onclick = function () {
+    var b = this, t = $('w_json').textContent;
+    navigator.clipboard.writeText(t).then(function () { var o = b.textContent; b.textContent = 'Tersalin'; setTimeout(function () { b.textContent = o; }, 1300); });
+  };
+})();
 </script>
 @endsection

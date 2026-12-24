@@ -127,12 +127,13 @@ Banyak data (antrean SD): sama, tetapi nilai sensor diganti `"records":[{"ts":..
                   └── 10 kΩ ── GND        ON = HIGH = mode AP, OFF = mode Internet
 ```
 
-- **Switch ON** (alat tidur pun akan bangun): controller memancarkan WiFi **`AirTrack-<ID>`**, menyalakan rail 5V, dan **menahan sensor node tetap bangun**.
+- **Switch ON** (saat alat bangun): controller memancarkan WiFi **`AirTrack-<ID>`**, menyalakan rail 5V, dan **menahan sensor node tetap bangun**.
   LCD (bila rail 5V siap) menampilkan SSID AP dan sandinya. Selama switch ON alat tidak mengukur terjadwal dan tidak mengirim data.
+  Catatan: GPIO13 bukan RTC GPIO, jadi switch tidak membangunkan alat dari deep sleep; alat membuka AP pada bangun berikutnya (timer/tombol). Untuk bangun langsung dari switch, lihat bagian *Hal yang perlu diuji / diputuskan*.
 - **Switch OFF**: AP ditutup, node ditidurkan, lalu controller **langsung ukur + kirim** ke server (cek “Sinkron terakhir” di dashboard), kemudian tidur seperti biasa.
 - Bila switch dibiarkan ON dan halaman tidak dipakai **30 menit** (`AP_SWITCH_IDLE_MS`), AP ditutup sendiri untuk menghemat baterai. Untuk membuka lagi: OFF-kan lalu ON-kan switch.
 - Tanpa switch pun, alat yang **belum dikonfigurasi** tetap masuk AP, dan AP otomatis terbuka 5 menit setelah WiFi gagal 3 siklus berturut-turut.
-  Cadangan lama (tombol UKUR ditahan 3 detik) bisa dihidupkan dengan `USE_AP_BTN_HOLD 1` di `config.h`.
+  Tombol UKUR yang ditahan 3 detik juga membuka AP (aktif lewat `USE_AP_BTN_HOLD 1` di `config.h`).
 
 **Satu HTML, dua ESP32.** Sensor node tidak punya WiFi; halaman dilayani controller, dan perintah ke node diteruskan lewat kabel UART yang sudah ada:
 
@@ -147,10 +148,10 @@ Banyak data (antrean SD): sama, tetapi nilai sensor diganti `"records":[{"ts":..
 Langkah setup:
 
 1. **Daftarkan alat dulu di web:** `/admin/devices` → isi ID alat, nama, kode lokasi → catat **credential** (hanya tampil sekali).
-2. Geser **switch AP ke ON**. Sambungkan HP ke WiFi **`AirTrack-<ID>`**: sandi dibuat otomatis per alat (acak, 10 karakter) saat AP pertama dibuka, dan ditampilkan di **LCD** alat serta di **Serial monitor** (`[ap] sandi WiFi: ...`). Sandi disimpan di NVS sehingga tidak berubah di boot berikutnya; tidak ada lagi sandi bawaan yang sama untuk semua alat.
+2. Geser **switch AP ke ON**, atau tahan **tombol UKUR 3 detik** saat alat bangun. Sambungkan HP ke WiFi **`AirTrack-<ID>`**: sandi dibuat otomatis per alat (acak, 10 karakter) saat AP pertama dibuka, dan ditampilkan di **LCD** alat serta di **Serial monitor** (`[ap] sandi WiFi: ...`). Sandi disimpan di NVS sehingga tidak berubah di boot berikutnya; tidak ada lagi sandi bawaan yang sama untuk semua alat.
 3. Halaman terbuka sendiri (captive portal); bila tidak, buka `http://192.168.4.1`. Kedua kartu (Controller dan Sensor node) harus **Online**.
 4. **Pindai WiFi** → pilih WiFi lokasi → isi sandi. Isi ID alat, kode lokasi, credential, alamat server (mis. `https://domain-anda/api/ingest`), interval.
-   Atau tempel JSON dari `/admin/wifi` lalu **Isi form dari konfigurasi**. Tekan **Simpan pengaturan** (alat tidak restart).
+   Atau tempel JSON dari `/admin/wifi` lalu **Isi form dari konfigurasi**. Tekan **Simpan pengaturan** (bila AP dibuka lewat switch, alat tetap di AP sampai switch OFF; bila lewat tombol/daya pertama, alat restart).
 5. Kalibrasi sambil memantau **Pembacaan langsung** (lihat bagian Kalibrasi).
 6. Geser **switch AP ke OFF**. Alat masuk mode Internet dan mengirim data.
 
@@ -257,8 +258,8 @@ Kompilasi sudah lolos, tetapi firmware belum dijalankan di hardware. Setelah per
 
 - **Uji pertama (bench):** (1) node saja: buka Serial Monitor, ketik `{"c":"ping"}` + Enter lalu `{"c":"measure"}`; (2) controller + node tanpa WiFi: cek `[cycle] data:` di Serial;
   (3) mode AP (switch ON → kedua kartu Online, pembacaan langsung bergerak; switch OFF → alat ukur+kirim); (4) kirim ke server lokal (`php artisan serve --host=0.0.0.0`, alamat `http://IP-laptop:8000/api/ingest`).
-- **Interval minimum 60 detik** (web admin mengizinkan 10) karena sensor perlu ±45 detik aktif; default 900 detik (15 menit, sama dengan sheet Anggaran Daya).
-- **Switch AP:** tambahan hardware baru (belum ada di BOM/Pinout): 1 slide switch + resistor pull-down 10 kΩ di GPIO13 controller. Tombol ukur tidak lagi dipakai untuk masuk AP.
+- **Interval minimum 60 detik** (web admin dan halaman AP membatasi 60–86.400) karena sensor perlu ±45 detik aktif; default 900 detik (15 menit, sama dengan sheet Anggaran Daya).
+- **Switch AP:** tambahan hardware baru (belum ada di BOM/Pinout): 1 slide switch + resistor pull-down 10 kΩ di GPIO13 controller. Tombol UKUR ditahan 3 detik tetap bisa membuka AP sebagai cadangan (`USE_AP_BTN_HOLD 1`).
 - **Penting — wake dari switch AP:** GPIO13 **bukan RTC GPIO** di ESP32 klasik, jadi `ext1` deep-sleep tidak bisa dibangunkan oleh switch AP (hanya tombol GPIO32/33 dan timer). Alat tetap bangun sesuai jadwal; untuk wake langsung dari switch, pindahkan switch ke GPIO RTC (32–39) yang masih bebas.
 - **Mode AP lebih boros daya:** WiFi AP, rail 5V, dan sensor node menyala terus selama switch ON. Jangan dibiarkan ON di lapangan.
 - **DO:** dokumen perencanaan menyebut RS232, daftar komponen RS485 — firmware mengikuti RS485.
