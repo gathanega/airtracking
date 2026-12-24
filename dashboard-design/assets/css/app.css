@@ -141,7 +141,7 @@ body {
 }
 [data-theme="dark"] body { background-image: radial-gradient(1100px 700px at 88% -8%, rgba(30, 140, 240, .2), transparent 62%); }
 body.sheet-open { overflow: hidden; }
-button, a, input { -webkit-tap-highlight-color: transparent; }
+button, a, input, select, textarea, label, .pin { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button { font-family: inherit; }
 a { color: inherit; }
 h1, h2, h3, p { margin-top: 0; }
@@ -286,13 +286,14 @@ code { font-family: var(--sans); font-size: .9em; background: var(--card-2); bor
 .tb-crumb i { font-style: normal; color: var(--brand); margin: 0 3px; }
 .tb-title h2 { margin: 3px 0 0; font-family: var(--display); font-size: 20px; font-weight: 680; letter-spacing: -.02em; white-space: nowrap; }
 
-.tb-search { position: relative; margin-left: auto; flex: 0 1 330px; min-width: 150px; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px 0 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); transition: border-color .18s, box-shadow .18s; }
+.tb-search { position: relative; margin-left: auto; flex: 1 1 150px; min-width: 150px; max-width: 330px; container-type: inline-size; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px 0 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); transition: border-color .18s, box-shadow .18s; }
 .tb-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring-soft); }
 .tb-search .ic { width: 17px; height: 17px; }
 .tb-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--ink); }
 .tb-search input::placeholder { color: var(--muted); }
 .tb-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .tb-search kbd { font-family: var(--sans); font-size: 10.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line-2); background: var(--card-2); border-radius: 6px; padding: 1px 6px; line-height: 1.5; }
+@container (max-width: 252px) { .tb-search kbd { display: none; } }
 .search-pop { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 60; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-pop); padding: 6px; max-height: 360px; overflow-y: auto; }
 .sp-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sp-item:hover, .sp-item:focus-visible { background: var(--card-2); }
@@ -309,8 +310,11 @@ code { font-family: var(--sans); font-size: .9em; background: var(--card-2); bor
 .avatar .brand-mark { width: 22px; height: 22px; }
 
 .view-root { flex: 1; min-width: 0; padding: 8px 34px 60px; }
-.view { max-width: 1320px; margin: 0 auto; animation: rise .34s cubic-bezier(.2, .7, .2, 1) both; }
+.view { max-width: 1320px; margin: 0 auto; }
+.view.is-rise { animation: rise .34s cubic-bezier(.2, .7, .2, 1) both; }
 .view.view-map { max-width: 1500px; }
+/* the live map fits the viewport on desktop, so browser zoom never needs a page scroll */
+body[data-view="map"] .view-root { padding-top: 8px; padding-bottom: 16px; }
 
 /* ---------- page heading ---------- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 14px 0 20px; flex-wrap: wrap; }
@@ -376,7 +380,6 @@ code { font-family: var(--sans); font-size: .9em; background: var(--card-2); bor
 @media (max-width: 1180px) and (min-width: 1080px) {
   :root { --sidebar-w: 236px; }
   .topbar, .view-root { padding-left: 24px; padding-right: 24px; }
-  .tb-search { flex-basis: 220px; }
   .tb-actions .btn span { display: none; }
 }
 
@@ -726,11 +729,15 @@ code { font-family: var(--sans); font-size: .9em; background: var(--card-2); bor
 /* ---------- live map ---------- */
 .view-map .map-wrap {
   --mzoom: 1;
-  position: relative; height: calc(100vh - var(--topbar-h) - 52px); min-height: 540px;
+  position: relative; height: calc(100vh - var(--topbar-h) - 24px); height: calc(100dvh - var(--topbar-h) - 24px); min-height: 320px;
   border-radius: 30px; overflow: hidden; isolation: isolate; background: #08182B; color: #F2F8FF;
   box-shadow: 0 34px 70px -40px rgba(4, 24, 48, .78), 0 2px 6px rgba(4, 24, 48, .2);
-  touch-action: pan-y;
+  touch-action: none;
 }
+.map-wrap.can-pan { cursor: grab; }
+.map-wrap.is-panning, .map-wrap.is-panning .pin { cursor: grabbing; }
+.map-wrap.can-pan .map-layer, .map-wrap.can-pan .map-title, .map-wrap.can-pan .map-legend { user-select: none; -webkit-user-select: none; }
+.map-wrap.is-panning .map-layer { transition: none; }
 .map-layer { position: absolute; transform-origin: 50% 50%; will-change: transform; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .map-bg { z-index: 0; overflow: hidden; background: #0A1F36; }
 .map-bg .map-img { position: absolute; inset: 0; display: none; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; -webkit-user-drag: none; }
@@ -790,7 +797,7 @@ code { font-family: var(--sans); font-size: .9em; background: var(--card-2); bor
 .map-title { color: #F2F8FF; text-shadow: 0 2px 18px rgba(2, 10, 24, .6); pointer-events: none; }
 .map-title .eyebrow { color: #9BD9FF; }
 .map-title h1 { margin: 8px 0 0; font-family: var(--display); font-size: clamp(38px, 3.8vw, 50px); font-weight: 700; line-height: 1; letter-spacing: -.04em; }
-.map-title p { margin: 10px 0 0; font-size: 13px; color: rgba(226, 240, 255, .86); }
+.map-title p { margin: 10px 0 0; max-width: 30ch; font-size: 13px; line-height: 1.45; color: rgba(226, 240, 255, .86); text-wrap: pretty; }
 .map-dactions { display: flex; align-items: center; gap: 10px; }
 .map-style { position: relative; display: inline-flex; padding: 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(5, 22, 42, .6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .map-style .seg-thumb { background: #F4F9FF; box-shadow: 0 2px 8px rgba(2, 10, 24, .45); }
@@ -1349,7 +1356,7 @@ html.booting .boot-wash { display: block; position: fixed; inset: 0; z-index: 31
   .m-tab:active { transform: scale(.9); }
   .m-tab.is-active { color: #FFFFFF; }
   .m-tab.is-bump { animation: tabPress .42s var(--ease-spring); }
-  .m-dot { position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: var(--c-crit); color: #FFFFFF; box-shadow: 0 0 0 2px var(--card); font-style: normal; font-size: 9.5px; font-weight: 700; line-height: 1; }
+  .m-dot { position: absolute; top: 7px; right: 11px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: var(--c-crit); color: #FFFFFF; box-shadow: 0 0 0 2px var(--card); font-style: normal; font-size: 9px; font-weight: 700; line-height: 1; }
 
   /* map view: dark glass bottom bar */
   body[data-view="map"] .m-tabs::before { background: linear-gradient(180deg, rgba(3, 16, 34, 0) 0%, rgba(3, 16, 34, .72) 46%, rgba(3, 16, 34, .94) 100%); }
@@ -1372,8 +1379,7 @@ html.booting .boot-wash { display: block; position: fixed; inset: 0; z-index: 31
   .m-tab-pill { padding: 5px; }
   .m-more { width: 46px; height: 46px; }
   .m-tabs { gap: 8px; padding-left: 12px; padding-right: 12px; }
-  .m-dot { top: 2px; right: 3px; }
-  .hero-num { font-size: 50px; }
+    .hero-num { font-size: 50px; }
   .in-grid > .insight .insight-body { font-size: 20px; }
   .dev-vals { gap: 6px; }
   .dv { padding: 9px 9px; }
@@ -1387,8 +1393,9 @@ html.booting .boot-wash { display: block; position: fixed; inset: 0; z-index: 31
 /* ==========================================================================
    SIGN-IN GATE (Better Auth)
    ========================================================================== */
-.login { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 28px; overflow: hidden; }
-.login-bg { position: absolute; inset: 0; pointer-events: none; }
+.login { position: relative; height: 100vh; height: 100dvh; display: grid; place-items: center; padding: 24px 28px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html:has(#login:not([hidden])), html:has(#login:not([hidden])) body { overflow: hidden; overscroll-behavior: none; }
+.login-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .login-orb { position: absolute; border-radius: 50%; filter: blur(8px); }
 .login-orb.orb-a { width: 540px; height: 540px; right: -140px; top: -170px; background: radial-gradient(circle at 35% 35%, rgba(102, 192, 255, .5), rgba(11, 92, 255, .16) 55%, transparent 72%); }
 .login-orb.orb-b { width: 470px; height: 470px; left: -150px; bottom: -150px; background: radial-gradient(circle at 60% 40%, rgba(14, 140, 240, .26), rgba(102, 192, 255, .1) 55%, transparent 72%); }
@@ -1647,11 +1654,11 @@ button.pick-chip:disabled, .pick-chip:has(input:disabled) { opacity: .7; cursor:
 [data-theme="dark"] .set-seg.has-thumb .seg-btn.is-on { color: var(--active-fg); }
 .set-seg .seg-btn { position: relative; z-index: 1; height: 32px; padding: 0 15px; border-radius: 999px; font-size: 12.5px; }
 .set-seg .seg-btn:disabled { cursor: not-allowed; }
-.range-row { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); }
-.range-row:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring-soft); }
+.slider-row { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); }
+.slider-row:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring-soft); }
 .range { flex: 1; min-width: 0; height: 4px; accent-color: var(--brand); cursor: pointer; }
 .range:disabled { cursor: not-allowed; opacity: .6; }
-.range-val { flex: 0 0 auto; min-width: 52px; text-align: right; font-family: var(--display); font-size: 13.5px; font-weight: 700; color: var(--brand-text); font-variant-numeric: tabular-nums; }
+.slider-val { flex: 0 0 auto; min-width: 52px; text-align: right; font-family: var(--display); font-size: 13.5px; font-weight: 700; color: var(--brand-text); font-variant-numeric: tabular-nums; }
 .coord-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: 11.5px; color: var(--muted); }
 .coord-legend b { font-weight: 700; color: var(--ink-2); }
 .coord-table { min-width: 520px; }
@@ -1762,16 +1769,16 @@ button.pick-chip:disabled, .pick-chip:has(input:disabled) { opacity: .7; cursor:
   .form-grid.cols-4 .span-2 { grid-column: span 2; }
 }
 @media (max-width: 640px) {
-  .login { padding: 22px 16px 30px; align-items: start; }
-  .login-shell { gap: 18px; }
-  .login-mark { width: 40px; height: 40px; border-radius: 13px; }
-  .login-word b { font-size: 23px; }
-  .login-intro h1 { margin-top: 18px; font-size: 31px; }
-  .login-intro p { font-size: 13px; line-height: 1.55; }
-  .login-card { padding: 20px 18px; border-radius: 24px; }
-  .login-card-head { margin-bottom: 16px; }
-  .login-card-head h2 { font-size: 21px; }
-  .login-lock { width: 40px; height: 40px; border-radius: 13px; }
+  .login { padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .login-shell { gap: 16px; }
+  .login-mark { width: 38px; height: 38px; border-radius: 12px; }
+  .login-word b { font-size: 22px; }
+  .login-intro h1 { margin-top: 12px; font-size: clamp(26px, 7.6vw, 32px); }
+  .login-intro p { margin-top: 8px; font-size: 12.5px; line-height: 1.5; }
+  .login-card { padding: 18px 16px 16px; border-radius: 24px; }
+  .login-card-head { gap: 11px; margin-bottom: 14px; }
+  .login-card-head h2 { font-size: 20px; }
+  .login-lock { width: 38px; height: 38px; border-radius: 12px; }
 
   .view-settings .ph-side { display: block; width: 100%; padding-bottom: 0; }
   .view-settings .sync-pill { width: 100%; white-space: normal; flex-wrap: wrap; justify-content: flex-start; }
@@ -1819,23 +1826,43 @@ button.pick-chip:disabled, .pick-chip:has(input:disabled) { opacity: .7; cursor:
    ========================================================================== */
 
 /* ---------- buttons: press sinks in, springs back, ripple, busy → check ---------- */
-.icon-btn, .chip, .fchip, .seg-btn, .ptab, .hero-tab, .side-item, .set-tab, .m-more, .m-tab {
+.icon-btn, .btn-icon, .chip, .fchip, .seg-btn, .ptab, .hero-tab, .side-item, .set-tab, .m-more, .m-tab,
+.glass-btn, .map-ctrl button, .map-style button, .sheet-seg button, .mi-close, .dots, .mh-circle, .mh-avatar,
+.avatar, .sheet-row:not(.is-static), .sp-item, .sn-row, .st-row, .comp-row, .pick-chip,
+.ac-main, .alert-item {
   position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent;
 }
-.icon-btn:active:not(:disabled), .chip:active, .fchip:active, .ptab:active, .hero-tab:active,
-.side-item:active, .set-tab:active, .seg-btn:active, .link:active { transform: scale(.95); transition-duration: .07s; }
-.chip, .fchip, .seg-btn, .ptab, .hero-tab, .side-item, .set-tab, .icon-btn {
+.ff-pw .field-eye { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.icon-btn:active:not(:disabled), .btn-icon:active:not(:disabled), .chip:active, .fchip:active, .ptab:active, .hero-tab:active,
+.side-item:active, .set-tab:active, .seg-btn:active, .link:active, .glass-btn:active, .map-ctrl button:active:not(:disabled),
+.map-style button:active, .sheet-seg button:active, .mi-close:active, .dots:active, .mh-circle:active, .mh-avatar:active,
+.avatar:active, .pick-chip:active:not(:disabled) { transform: scale(.95); transition-duration: .07s; }
+.sheet-row:active, .sp-item:active, .sn-row:active, .st-row:active, .comp-row:active, .ac-main:active, .alert-item:active { transform: scale(.985); transition-duration: .07s; }
+.chip, .fchip, .seg-btn, .ptab, .hero-tab, .side-item, .set-tab, .icon-btn, .btn-icon, .glass-btn, .map-ctrl button,
+.map-style button, .sheet-seg button, .mi-close, .dots, .mh-circle, .mh-avatar, .avatar, .sheet-row, .sp-item,
+.sn-row, .st-row, .comp-row, .pick-chip, .ac-main, .alert-item {
   transition: background .18s ease, color .18s ease, border-color .18s ease, transform .4s var(--ease-spring), box-shadow .18s ease, filter .18s ease;
 }
 .rip {
-  position: absolute; border-radius: 50%; pointer-events: none; background: currentColor;
+  position: absolute; border-radius: 50%; pointer-events: none; background: var(--rip-bg, currentColor);
   opacity: 0; transform: scale(0); z-index: 0 !important; animation: rip .62s var(--ease-out) forwards;
 }
-.btn-primary .rip, .chip.is-active .rip, .fchip.is-on .rip, .ptab.is-on .rip, .hero-tab.is-on .rip,
-.m-more.is-active .rip, .m-tab.is-on .rip, .side-item.is-active .rip { opacity: 0; }
 @keyframes rip { 0% { transform: scale(0); opacity: .38; } 62% { opacity: .2; } 100% { transform: scale(1); opacity: 0; } }
-.side-item > *, .chip > *, .fchip > *, .ptab > *, .hero-tab > *, .set-tab > *, .seg-btn > *, .m-tab > *, .m-more > *, .icon-btn > * { position: relative; z-index: 1; }
-.btn > .rip, .side-item > .rip, .chip > .rip, .fchip > .rip, .ptab > .rip, .hero-tab > .rip, .set-tab > .rip, .seg-btn > .rip, .m-tab > .rip, .m-more > .rip, .icon-btn > .rip { position: absolute; z-index: 0 !important; }
+.sheet-row, .sp-item, .sn-row, .st-row, .comp-row, .mi-close, .dots, .btn-icon, .pick-chip, .ac-main, .alert-item, .mh-circle, .field-eye { --rip-bg: var(--brand); }
+.glass-btn, .map-style button, .sheet-seg button { --rip-bg: #FFFFFF; }
+.map-style button.is-on { --rip-bg: var(--brand); }
+.sheet-seg button.is-on { --rip-bg: #FFFFFF; }
+.side-item > *, .chip > *, .fchip > *, .ptab > *, .hero-tab > *, .set-tab > *, .seg-btn > *, .m-tab > *:not(.m-dot), .m-more > *, .icon-btn > *,
+.btn-icon > *, .glass-btn > *, .map-ctrl button > *, .map-style button > *, .sheet-seg button > *, .mi-close > *, .dots > *,
+.mh-circle > *:not(.mh-dot), .mh-avatar > *, .avatar > *, .field-eye > *, .sheet-row > *, .sp-item > *, .sn-row > *,
+.st-row > *, .comp-row > *, .pick-chip > *, .ac-main > *, .alert-item > * { position: relative; z-index: 1; }
+.btn > .rip, .side-item > .rip, .chip > .rip, .fchip > .rip, .ptab > .rip, .hero-tab > .rip, .set-tab > .rip, .seg-btn > .rip, .m-tab > .rip, .m-more > .rip, .icon-btn > .rip,
+.btn-icon > .rip, .glass-btn > .rip, .map-ctrl button > .rip, .map-style button > .rip, .sheet-seg button > .rip, .mi-close > .rip, .dots > .rip,
+.mh-circle > .rip, .mh-avatar > .rip, .avatar > .rip, .field-eye > .rip, .sheet-row > .rip, .sp-item > .rip, .sn-row > .rip,
+.st-row > .rip, .comp-row > .rip, .pick-chip > .rip, .ac-main > .rip, .alert-item > .rip { position: absolute; z-index: 0 !important; }
+.m-tab > .m-dot { position: absolute; z-index: 2; }
+.pin-dot { transition: transform .26s var(--ease-spring); }
+.pin:active .pin-dot { transform: scale(.86); }
 
 .btn.is-busy, .btn.is-done, .btn.is-busy:disabled, .btn.is-done:disabled { --spin-ink: var(--brand-text); --done-ink: var(--brand-text); color: transparent !important; opacity: 1; cursor: progress; }
 .btn-primary.is-busy, .btn-primary.is-done, .btn-primary.is-busy:disabled, .btn-primary.is-done:disabled { --spin-ink: #FFFFFF; --done-ink: #FFFFFF; }
@@ -2027,7 +2054,7 @@ html:has(body.is-pulling), html:has(body.is-refreshing) { overscroll-behavior-y:
   .view-map .map-info.is-dragging { transition: opacity .2s ease; }
   .view-map .map-info:not(.is-open) { transform: translateY(26px) scale(.98); }
   .mi-grab { display: grid; place-items: center; flex: 0 0 auto; height: 26px; cursor: grab; touch-action: none; }
-  .mi-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mi-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 18px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .mi-scroll::-webkit-scrollbar { display: none; }
   .map-info .mi-head { touch-action: none; cursor: grab; }
   .map-info.is-dragging .mi-head { cursor: grabbing; }
@@ -2058,6 +2085,110 @@ html:has(body.is-pulling), html:has(body.is-refreshing) { overscroll-behavior-y:
   .states.is-open .states-panel { transform: none; }
   .ff-inp { font-size: 16px; }
   .ff-label { font-size: 14.5px; }
+  /* phone browsers: 16px inputs stop iOS auto-zoom on focus, so the page stays locked */
+  .sheet-search input, .set-search input, .inp, .inp-sm, select.inp, textarea.inp, .tok-val { font-size: 16px; }
+}
+
+/* ==========================================================================
+   RESPONSIVE / BROWSER-ZOOM: login fits every phone, landscape and zoom level
+   ========================================================================== */
+
+/* zoomed-in or short desktop windows: trim the intro and card so both stay above the fold */
+@media (min-width: 901px) and (max-height: 700px) {
+  .login { padding: 16px 24px; }
+  .login-intro h1 { margin-top: 18px; font-size: clamp(34px, 4.2vw, 48px); }
+  .login-intro p { margin-top: 10px; font-size: 13.5px; line-height: 1.5; }
+  .login-facts, .login-roles { display: none; }
+  .login-card { padding: 22px 24px; }
+  .login-card-head { margin-bottom: 14px; }
+  .login-foot { margin-top: 12px; }
+}
+@media (min-width: 901px) and (max-height: 520px) {
+  .login { padding: 10px 24px; }
+  .login-intro p { display: none; }
+  .login-intro h1 { margin-top: 12px; font-size: clamp(28px, 3.4vw, 38px); }
+  .login-mark { width: 38px; height: 38px; border-radius: 12px; }
+  .login-word b { font-size: 22px; }
+  .login-card { padding: 14px 18px 12px; }
+  .login-card-head { margin-bottom: 10px; }
+  .login-card-head h2 { margin: 0; font-size: 20px; }
+  .login-lock { width: 36px; height: 36px; border-radius: 12px; }
+  .login-card form { gap: 8px; }
+  .ff-inp { height: 46px; padding: 17px 14px 5px 38px; border-radius: 13px; font-size: 16px; }
+  .ff-pw .ff-inp { padding-right: 44px; }
+  .ff-ic { left: 12px; width: 16px; height: 16px; }
+  .ff-label { left: 38px; font-size: 13px; }
+  .ff-inp:focus + .ff-label, .ff-inp:not(:placeholder-shown) + .ff-label { transform: translateY(calc(-50% - 11px)) scale(.74); }
+  .login-submit { height: 42px; margin-top: 0; font-size: 13.5px; }
+  .login-foot { margin-top: 8px; font-size: 10px; line-height: 1.4; }
+}
+
+/* small-height phones (portrait): drop the intro paragraph so brand + card + button fit one screen */
+@media (max-width: 640px) and (max-height: 700px) {
+  .login { padding-top: 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .login-shell { gap: 12px; }
+  .login-intro h1 { margin-top: 8px; font-size: clamp(24px, 7vw, 30px); }
+  .login-intro p { display: none; }
+}
+
+/* stacked tablet / small-window layout on a short screen: keep intro compact above the card */
+@media (min-width: 641px) and (max-width: 900px) and (max-height: 700px) {
+  .login { padding: 12px 20px; }
+  .login-shell { gap: 14px; }
+  .login-mark { width: 36px; height: 36px; border-radius: 12px; }
+  .login-word b { font-size: 22px; }
+  .login-intro h1 { margin-top: 10px; font-size: clamp(26px, 5vw, 34px); }
+  .login-intro p, .login-facts, .login-roles { display: none; }
+  .login-card { padding: 16px 18px 14px; }
+  .login-card-head { margin-bottom: 12px; }
+}
+
+/* compact card for every short viewport (landscape phones, browser zoom-in) */
+@media (max-height: 560px) {
+  .login-card { padding: 14px 16px 12px; border-radius: 22px; }
+  .login-card-head { gap: 10px; margin-bottom: 10px; }
+  .login-lock { width: 34px; height: 34px; border-radius: 11px; }
+  .login-lock .ic { width: 17px; height: 17px; }
+  .login-card-head h2 { font-size: 18px; }
+  .login-card-head p { margin-top: 1px; font-size: 11px; }
+  .login-card form { gap: 8px; }
+  .ff-inp { height: 46px; padding: 17px 14px 5px 38px; border-radius: 13px; font-size: 16px; }
+  .ff-pw .ff-inp { padding-right: 44px; }
+  .ff-ic { left: 12px; width: 16px; height: 16px; }
+  .ff-label { left: 38px; font-size: 13px; }
+  .ff-inp:focus + .ff-label, .ff-inp:not(:placeholder-shown) + .ff-label { transform: translateY(calc(-50% - 11px)) scale(.74); }
+  .ff-pw .field-eye { width: 32px; height: 32px; right: 4px; }
+  .login-submit { height: 42px; margin-top: 0; font-size: 13.5px; }
+  .login-foot { margin-top: 8px; font-size: 10px; line-height: 1.4; }
+  .login-foot .ic { width: 13px; height: 13px; }
+  .login-credit { font-size: 10px; }
+}
+
+/* landscape phones & short landscape windows: intro on the left, card on the right */
+@media (max-height: 560px) and (min-width: 620px) {
+  .login { padding: 10px 20px; }
+  .login-shell { grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr); max-width: 780px; gap: clamp(16px, 3vw, 36px); align-items: center; }
+  .login-intro { text-align: left; }
+  .login-brand { gap: 9px; }
+  .login-mark { width: 34px; height: 34px; border-radius: 11px; }
+  .login-mark .brand-mark { width: 20px; height: 20px; }
+  .login-word b { font-size: 20px; }
+  .login-word small { margin-top: 4px; font-size: 7px; }
+  .login-intro h1 { margin-top: 12px; font-size: clamp(24px, 3.4vw, 34px); }
+  .login-intro p, .login-facts, .login-roles { display: none; }
+  .login-panel { gap: 8px; }
+}
+
+/* very short narrow phones in landscape: card only, centred */
+@media (max-width: 619px) and (max-height: 560px) {
+  .login { padding: 10px 12px; }
+  .login-shell { max-width: 420px; gap: 0; }
+  .login-intro { display: none; }
+}
+
+/* phone / tablet browsers: only the app's own vertical pull refreshes, never browser overscroll */
+@media (max-width: 1079px) {
+  html, body { overscroll-behavior-y: none; }
 }
 
 /* ---------- reduced motion: keep every end state, drop the travel ---------- */

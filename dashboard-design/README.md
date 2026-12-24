@@ -30,6 +30,8 @@ adds **Better Auth** sign-in, roles and shared settings.
 - Desktop layout is used from 1080 px up. Below 1080 px the app switches to the
   phone layout (sticky brand header, floating bottom tab bar, bottom sheets,
   full-bleed map with glass controls).
+- Browser zoom in or out simply moves the viewport through those same
+  breakpoints; see [Responsive layout, browser zoom and search](#responsive-layout-browser-zoom-and-search).
 
 ## Design previews
 
@@ -40,7 +42,7 @@ at 1440 × 960 and phone app at 390 × 844, light and dark.
 | --- | --- |
 | ![Desktop overview](screenshots/desktop-overview.png) | ![Phone overview](screenshots/phone-overview.png) |
 | `desktop-overview.png`, `desktop-insights.png`, `desktop-map.png`, `desktop-stations.png`, `desktop-alerts.png`, `desktop-overview-dark.png` | `phone-overview.png`, `phone-insights.png`, `phone-map.png`, `phone-alerts.png`, `phone-more-sheet.png`, `phone-overview-dark.png` |
-| `desktop-login.png`, `tablet-login.png`, `desktop-loader.png`, `desktop-loader-dark.png`, `desktop-settings-stations.png`, `desktop-settings-networks.png`, `desktop-settings-map.png`, `desktop-settings-esp.png`, `desktop-settings-access.png` | `phone-login.png`, `phone-loader.png`, `phone-settings-stations.png`, `phone-settings-networks.png`, `phone-settings-map.png`, `phone-settings-esp.png`, `phone-settings-access.png` |
+| `desktop-login.png`, `tablet-login.png`, `desktop-loader.png`, `desktop-loader-dark.png`, `desktop-settings-stations.png`, `desktop-settings-networks.png`, `desktop-settings-map.png`, `desktop-settings-esp.png`, `desktop-settings-access.png` | `phone-login.png`, `phone-login-compact.png` (360 × 640), `phone-login-landscape.png` (844 × 390), `phone-loader.png`, `phone-settings-stations.png`, `phone-settings-networks.png`, `phone-settings-map.png`, `phone-settings-esp.png`, `phone-settings-access.png` |
 | `desktop-refresh-skeleton.png`, `desktop-states.png` (feedback layer: skeleton + promise toast, six interface states) | `phone-pull-refresh.png`, `phone-map-sheet.png`, `phone-map-sheet-full.png`, `phone-states.png` (feedback layer: pull-to-refresh, map snap sheet, states board) |
 
 ## Brand
@@ -94,7 +96,7 @@ on phones the brand tile presses in on tap.
 | --- | --- |
 | **Overview** | Station chips, water-quality score gauge, hero chart (up to 24 hourly bars; DO / pH / Turbidity tabs), active alerts, six parameter cards with 24-hour sparklines, 30-day trend chart (7 / 14 / 30 days, all six parameters, hover + touch tooltip), “ahead of last season” insight card, sampling-consistency ticks, recent measurements table and station quick list. |
 | **Insights** | Water-quality index gauge, insight card, sampling consistency, sampling volume per day, rule-based quality outlook (“Run prediction”), station compliance bars and the 7 / 30-day averages table. |
-| **Live map** | Real Esri satellite / street basemaps of Kota Malang, one pin per station placed from its coordinates, zoom in / out / reset, selected-station card, searchable station sheet. Pins are not hard-coded to pixels: the map is fitted to the frame and pins are positioned by lat/lng, so adding or removing a station adds or removes its pin. |
+| **Live map** | Real Esri satellite / street basemaps of Kota Malang, one pin per station placed from its coordinates, **drag to pan** (grab / grabbing cursor on desktop, finger drag on touch, clamped to the image edges), zoom in / out (1×–1.6×) / reset, selected-station card, searchable station sheet. Panning moves the basemap and pins together while pins keep their size and stay clickable; dragging from a pin pans instead of opening its card. Pins are not hard-coded to pixels: the map is fitted to the frame (covered plus a pan margin — 12 % on wide frames, 6 % on tall phone frames) and pins are positioned by lat/lng, so adding or removing a station adds or removes its pin. Each floating pin label picks the side that keeps it inside the frame and clear of the title, controls, attribution line and other pins (wide frames are lifted slightly so bottom pins never collide with the attribution). |
 | **Stations** | Stat strip (stations, attention, battery, SD queue) and one device card per station with the latest six readings, battery, firmware, coordinates, calibration note, CSV export and “Open station”. Counts, chips and cards follow the station list in Settings. |
 | **Alerts** | Filter chips (All / Out of range / Watch), alert cards that jump to that station + parameter trend, and a normal-ranges reference panel. |
 | **Settings** | `#/settings` — tabbed workspace (see below): Stations, Networks, Live map, ESP credentials, and Access (admins only). |
@@ -219,6 +221,38 @@ hidden, the button's own active style is the fallback. ARIA state
 (`aria-current`, `aria-selected`, `aria-pressed`) is kept in sync. The full
 spec, motion tokens and design check are in [`DESIGN.md`](DESIGN.md).
 
+## Responsive layout, browser zoom and search
+
+- **Browser zoom** in or out simply moves the viewport through the same
+  breakpoints: desktop shell from 1080 px up, phone shell below 1080 px. Both
+  shells were checked for horizontal overflow at 1920 × 1080, 1536 × 864,
+  1366 × 768, 1280 × 720, 1093 × 614, 1080 × 600, 1024 × 576, 960 × 540,
+  853 × 480, 800 × 450, 768 × 1024, 700 × 500 and 640 × 360 across every view.
+  The desktop map fills the remaining viewport height
+  (`calc(100dvh - topbar - 24px)`, minimum 320 px), so zooming never pushes it
+  below the fold.
+- **Topbar search** is fluid instead of a fixed box: it takes the free space
+  between the page title and the action buttons, grows up to 330 px and can
+  shrink to 150 px; its `/` key badge hides through a container query when the
+  field gets narrow. At every desktop and zoom width the box stays 330 px, the
+  full “Search stations, parameters…” placeholder and `/` badge remain visible,
+  and it keeps a clear gap from the title and actions. The 1180 px sidebar step
+  only narrows the sidebar, so the search does not jump while zooming.
+- **Phone login** is locked to one screen: `.login` is exactly `100dvh` with
+  internal overflow only as a last resort, and while the gate is visible the
+  page root and body are `overflow: hidden` with `overscroll-behavior: none`
+  (no page scroll, no pull-to-refresh / browser bounce on the sign-in screen).
+  The card compacts by height: short portrait phones drop the intro paragraph,
+  windows ≤ 560 px tall use a compact card and two-column intro + card layout
+  from 620 px wide (card only below that), and desktop ≤ 700 px tall trims the
+  intro facts. Submit button and credit stay on screen from 320 × 568 through
+  landscape 844 × 390, 800 × 450 and 853 × 480, and on tablet 768 × 1024.
+- **Pull-to-refresh** is the only refresh gesture on phones: native overscroll
+  is off (`overscroll-behavior-y: none`) and the touch handler only starts on a
+  mostly vertical downward drag from `scrollY = 0` outside inputs, controls and
+  the map view. Sideways drags (station chips, tabs, charts) and upward swipes
+  never start a refresh.
+
 ## Feedback micro-interactions
 
 A second motion layer covers actions, waiting and empty states. Like the tab
@@ -226,11 +260,14 @@ grammar it uses only `transform` / `opacity`, and under
 `prefers-reduced-motion: reduce` every end state still lands (ripple and sweep
 are hidden, sheets and cards jump instead of travelling).
 
-- **Buttons** — press sinks in (`scale .955`, 1 px down) and springs back on
-  release; a ripple wave grows from the pointer inside `.btn`, `.icon-btn`,
-  chips, tabs and sidebar rows. Async buttons go busy (inline spinner,
-  `.is-busy`) and finish on a drawn check (`.is-done`) via
-  `fxBtn(btn, 'busy' | 'done')`.
+- **Buttons** — every button-like control: press sinks in (`scale .955`/`.985`
+  on wide rows, 1 px down) and springs back on release, and a ripple wave grows
+  from the pointer, clipped to the control. That covers `.btn` (primary CTAs
+  included, white wave), `.icon-btn` / `.btn-icon`, chips, tabs, sidebar rows,
+  map style and zoom controls, glass map buttons, the station-card close,
+  kebab dots, avatars, phone header circles, sheet/list rows and alert rows.
+  Async buttons go busy (inline spinner, `.is-busy`) and finish on a drawn
+  check (`.is-done`) via `fxBtn(btn, 'busy' | 'done')`; map pins pop on press.
 - **Promise toasts** — `toast.promise(job, { loading, success, error })` swaps
   the loading toast for a success or error toast and restarts the progress bar.
   At most three stack in `#toaster` (bottom-centre on desktop, above the tab
@@ -238,18 +275,40 @@ are hidden, sheets and cards jump instead of travelling).
 - **Skeletons** — Refresh (button or pull) replaces the view with
   `.view-skeleton` cards whose `.sk::after` blocks carry a light shimmer sweep,
   then re-renders the view with a `.view.is-enter` fade-in.
-- **Pull-to-refresh (phone)** — a downward drag at the top of non-map views
-  pulls the page with the finger; the `#ptrArc` ring grows with the pull and
-  turns *Release to refresh* at 72 px, spins while refreshing, then springs
-  back.
+- **View entrance** — the `rise` entrance (`.view.is-rise`) plays only when
+  navigating to a different view (sidebar, phone tabs, hash change, history
+  back/forward). In-view re-renders — opening or closing the station card,
+  selecting a pin, map style / zoom / reset, hero parameter tabs, alert filters
+  and Settings tabs — update content in place and never fade the whole view.
+- **Map pan** — drag any open part of the map with a mouse (`.map-wrap.can-pan`
+  shows `cursor: grab`, switching to `grabbing` and `.is-panning` while
+  dragging) or one finger (`touch-action: none`). Basemap and pins share one
+  `translate3d(px, py, 0) scale(z)`; movement is clamped to the covered image
+  edges and a drag suppresses the click so pins only open their card on a
+  plain click. Controls, glass buttons, the station card / sheet handles and
+  its scroll area are excluded from the pan. Reset re-centres the map. Pin
+  labels (`layoutMapLabels()` in `applyMapZoom()`) test the five label sides
+  and pick the one with the least overflow and fewest overlaps against the
+  title, controls, attribution, pin dots and other tags; wide map frames are
+  lifted a few pixels so bottom labels stay above the attribution line.
+- **Pull-to-refresh (phone)** — a **vertical downward** drag at the top of
+  non-map views pulls the page with the finger; the `#ptrArc` ring grows with
+  the pull and turns *Release to refresh* at 72 px, spins while the skeleton
+  loads, then springs back. Sideways or upward drags, drags starting on an
+  input / control and scrolls below the top never start a refresh, and native
+  browser overscroll is disabled on phone (`overscroll-behavior-y: none`) so
+  the app's own pull is the only refresh gesture.
 - **Bottom sheets (phone)** — a generic sheet follows the finger, rubber-bands
   when dragged up and dismisses past 112 px or on a fast flick. The map's
   station card is a snap sheet: **peek** (172 px) / **half** (46 dvh, default)
   / **full** (82 dvh) — drag the grabber or header, or tap the grabber to
-  cycle through them.
+  cycle through them; the card body scrolls inside the sheet.
 - **Login** — floating labels (`.ff`), a friendly card shake plus an error hint
   that slides out on an invalid submit, and a spinner → check on the submit
-  button while the session is created.
+  button while the session is created. The gate is locked to one screen
+  (`height: 100dvh`, page overflow hidden, no native overscroll) and the card
+  compacts by height so submit + credit stay visible on short phones and
+  landscape windows (see the responsive section).
 - **Interface states** — `U.emptyState(kind, opt)` renders six shared layouts:
   `first` (no stations), `search` (no results), `offline`, `error`, `done`
   (all caught up) and `locked` (no permission). **More → Interface states**

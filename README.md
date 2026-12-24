@@ -93,6 +93,7 @@ Saat pertama dijalankan, server membuat `data/auth.db`, menjalankan migrasi Bett
 | `http://127.0.0.1:8000/admin/login` | Panel admin Laravel |
 | `http://127.0.0.1:8000/lokasi` | Peta lokasi alat (Leaflet + OpenStreetMap) |
 | `http://localhost:3000/` | Dashboard biru-putih (desktop web + phone app) lewat server Better Auth |
+| `http://<IP-laptop>:3000/` | Alamat yang sama dari HP di jaringan WiFi yang sama (selama `BETTER_AUTH_URL` menunjuk ke localhost, origin loopback + IP LAN otomatis dipercaya; cek IP dengan `ipconfig`) |
 | `http://192.168.4.1` | Halaman setup alat saat mode AP (HP tersambung ke WiFi `AirTrack-<ID>`) |
 
 > Firmware ESP32 di-upload lewat Arduino IDE; langkahnya ada di [Instalasi Firmware (Alat)](#instalasi-firmware-alat).
@@ -176,6 +177,10 @@ Perubahan Settings langsung disimpan ke `localStorage` (`at.settings.v1`) dan di
 | --- | --- | --- |
 | ![Phone Login](dashboard-design/screenshots/phone-login.png) | ![Phone Settings Stations](dashboard-design/screenshots/phone-settings-stations.png) | ![Phone Settings Networks](dashboard-design/screenshots/phone-settings-networks.png) |
 
+| Phone — Login layar pendek (360 × 640) | Phone — Login lanskap (844 × 390) |
+| --- | --- |
+| ![Phone Login Compact](dashboard-design/screenshots/phone-login-compact.png) | ![Phone Login Landscape](dashboard-design/screenshots/phone-login-landscape.png) |
+
 | Phone — Settings · Live map | Phone — Settings · ESP credentials | Phone — Settings · Access |
 | --- | --- | --- |
 | ![Phone Settings Map](dashboard-design/screenshots/phone-settings-map.png) | ![Phone Settings ESP](dashboard-design/screenshots/phone-settings-esp.png) | ![Phone Settings Access](dashboard-design/screenshots/phone-settings-access.png) |
@@ -198,12 +203,15 @@ Perubahan Settings langsung disimpan ke `localStorage` (`at.settings.v1`) dan di
 
 ### Interaksi mikro dan status antarmuka
 
-- **Tombol** mendarat ke dalam saat ditekan lalu memantul kembali, riak biru menyebar dari titik sentuh, dan tombol async berubah menjadi spinner lalu centang (`fxBtn`).
+- **Tombol** — semua kontrol yang bisa diklik (tombol utama, tombol ikon, chip, tab, baris sidebar, kontrol gaya & zoom peta, tombol kaca, tutup kartu stasiun, titik kebab, avatar, baris sheet/daftar, baris peringatan) mendarat ke dalam saat ditekan lalu memantul kembali dengan pegas, riak menyebar dari titik sentuh dan terpotong rapi di dalam kontrol, dan tombol async berubah menjadi spinner lalu centang (`fxBtn`).
 - **Toast promise** (`toast.promise`) mengganti toast *loading* dengan *sukses* atau *galat* dan mengulang bilah progres; maksimal tiga toast bertumpuk di bawah (di atas tab bar pada HP).
 - **Muat ulang** (tombol atau tarik di HP) menampilkan kartu skeleton dengan sapuan cahaya, lalu view baru muncul dengan fade-in.
-- **Tarik-untuk-menyegarkan** di HP: busur cincin tumbuh mengikuti tarikan, berubah menjadi *Release to refresh* di 72 px, berputar selama memuat, lalu kembali dengan pegas.
+- **Navigasi view**: animasi masuk `rise` hanya berjalan saat berpindah view (sidebar, tab, hash, tombol kembali). Membuka/menutup kartu stasiun, memilih pin, zoom/reset peta, mengganti tab parameter, filter peringatan, atau tab Settings merender ulang isi di tempat tanpa memudarkan seluruh view.
+- **Peta hidup** bisa digeser: seret area peta yang kosong dengan kursor (berubah `grab` → `grabbing`) atau satu jari di HP; peta dan pin bergerak bersama, pergeseran dibatasi sampai tepi gambar, dan pin tetap berukuran sama serta bisa diklik (seret dari pin menggeser peta, klik biasa membuka kartu stasiun). Tombol zoom 1×–1,6× dan reset mengembalikan peta ke tengah. Label pin otomatis memilih sisi agar tetap di dalam bingkai dan tidak menutupi judul, kontrol, atribusi, atau pin lain; pada bingkai lebar peta diangkat sedikit sehingga pin terbawah tidak tertutup baris atribusi.
+- **Tarik-untuk-menyegarkan** di HP hanya aktif untuk tarikan ke bawah vertikal dari posisi paling atas di view non-peta: busur cincin tumbuh mengikuti tarikan, berubah menjadi *Release to refresh* di 72 px, berputar selama memuat, lalu kembali dengan pegas. Tarikan ke samping/ke atas tidak memicu refresh, dan overscroll bawaan browser dimatikan di HP.
 - **Bottom sheet peta** di HP memiliki tiga titik snap — intip (172 px), setengah (46 dvh, bawaan), penuh (82 dvh) — bisa diseret lewat pegangan/judul atau diketuk pegangan untuk berpindah.
-- **Login**: label mengambang, kartu bergoyang saat email/kata sandi salah dengan petunjuk yang meluncur keluar, lalu spinner → centang saat berhasil.
+- **Login**: label mengambang, kartu bergoyang saat email/kata sandi salah dengan petunjuk yang meluncur keluar, lalu spinner → centang saat berhasil. Halaman login terkunci satu layar (tanpa scroll/goyangan halaman) dan kartu menyesuaikan tinggi layar, jadi tombol masuk + kredit tetap terlihat di HP pendek dan layar lanskap.
+- **Zoom browser & pencarian**: layout mengikuti lebar viewport (desktop ≥ 1080 px, shell HP di bawahnya) tanpa overflow horizontal; kotak pencarian topbar menyesuaikan ruang (maks. 330 px) sehingga placeholder “Search stations, parameters…” dan badge `/` tetap terbaca serta tidak melompat di batas 1180 px.
 - **Enam status antarmuka** memakai satu bahasa visual (`U.emptyState`) dan bisa dilihat sekaligus lewat **More → Interface states**.
 
 | Desktop — Muat ulang (skeleton + toast) | Desktop — Enam status antarmuka |
@@ -465,6 +473,7 @@ Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.m
 | Jam alat tidak benar | Baterai CR2032 DS3231 habis; alat otomatis sinkron NTP bila ada WiFi. |
 | LCD kosong | Rail 5V mati, level shifter belum terpasang, atau alamat bukan 0x27/0x3F. |
 | Halaman login dashboard biru-putih menampilkan pesan server | Server Better Auth belum jalan atau `index.html` dibuka dari `file://`. Jalankan `npm start` di `dashboard-design/server/` lalu buka `http://localhost:3000`. |
+| Login ditolak dengan `Invalid origin` saat dibuka dari HP | Buka lewat `http://<IP-laptop>:3000`, pastikan `BETTER_AUTH_URL` tidak diarahkan ke domain lain; origin IP LAN otomatis dipercaya saat `BETTER_AUTH_URL` lokal. Jika memakai URL lain, tambahkan ke `TRUSTED_ORIGINS` lalu restart server. |
 
 ## Keamanan
 

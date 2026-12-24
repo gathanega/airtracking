@@ -76,6 +76,7 @@ Roles are enforced on the server in `handleSettings` and by the Better Auth admi
 ## Production notes
 
 1. Sign-in always goes through this server; put it behind HTTPS (reverse proxy) and set `BETTER_AUTH_URL` to the public URL. Cookies are secure when `BETTER_AUTH_URL` is `https://`.
+   - While `BETTER_AUTH_URL` is `localhost`, loopback names and the machine's LAN IPv4 addresses on `PORT` are trusted automatically, so a phone can open `http://<lan-ip>:3000`. Other origins must be listed in `TRUSTED_ORIGINS`; once `BETTER_AUTH_URL` is a public URL only it and `TRUSTED_ORIGINS` are trusted.
 2. Set a long random `BETTER_AUTH_SECRET`, change/remove the initial accounts, keep `SEED_USERS=false` on empty databases you create for production, and leave `ALLOW_SIGNUP=0`.
 3. Back up `data/auth.db` (users, sessions, settings). The database, `.env` and `data/` are git-ignored.
 4. Static serving never exposes `/server`, dotfiles or `node_modules`.

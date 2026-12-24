@@ -98,8 +98,27 @@ overlays, pin chips and the brand gradient stops).
 
 | Breakpoint | Shell |
 | --- | --- |
-| **≥ 1080 px** | Fixed 266 px sidebar (236 px between 1080 and 1180 px; brand, workspace nav, network card, sync footer) + 68 px topbar (title, search, theme, refresh, account avatar; Export CSV lives inside views) + scrolling content grid. |
-| **< 1080 px** | Phone shell: sticky glass header (`m-head`), page content, fixed floating bottom tab bar (`m-tabs`) with a gliding thumb, bottom sheets (`sheet`) with scrim and swipe-down, dark-glass map chrome with a peek / half / full station sheet, pull-to-refresh at scroll top. |
+| **≥ 1080 px** | Fixed 266 px sidebar (236 px between 1080 and 1180 px; brand, workspace nav, network card, sync footer) + 68 px topbar (title, fluid search capped at 330 px, theme, refresh, account avatar; Export CSV lives inside views) + scrolling content grid. The map view fills the remaining viewport height. |
+| **< 1080 px** | Phone shell: sticky glass header (`m-head`), page content, fixed floating bottom tab bar (`m-tabs`) with a gliding thumb, bottom sheets (`sheet`) with scrim and swipe-down, dark-glass map chrome with a peek / half / full station sheet, vertical-only pull-to-refresh at scroll top (native overscroll off). |
+
+### Responsive, zoom and locked login
+
+- **Browser zoom** moves the viewport through the same two shells; no view
+  overflows horizontally from 1920 px down to 640 px, and the desktop map
+  (`height: calc(100dvh - topbar - 24px)`) always fits above the fold.
+- **Fluid search**: `.tb-search` is a flex container (`flex: 1 1 150px`,
+  `max-width: 330px`, `container-type: inline-size`). It absorbs free topbar
+  space, keeps the whole placeholder + `<kbd>/</kbd>` at 1080 px and up
+  (`@container (max-width: 252px)` hides the key badge when narrower), and the
+  1180 px breakpoint changes only the sidebar width, so the field does not
+  jump while zooming.
+- **Login** is a locked single screen: `.login` is `height: 100dvh` with
+  `overflow-y: auto` only as a fallback, and
+  `html:has(#login:not([hidden]))` turns off page scroll and overscroll.
+  Height media queries compact it: ≤ 700 px hides facts and tightens desktop /
+  portrait spacing, ≤ 560 px uses a compact 46 px field and 42 px submit,
+  620–900 px wide at ≤ 560 px tall splits intro and card into two columns, and
+  narrow landscape keeps only the card. Verified from 320 × 568 to 844 × 390.
 
 ### Phone patterns (from the smart-home reference)
 
@@ -236,14 +255,16 @@ A second feedback group uses the same tokens and the same reduced-motion exit:
 
 | Pattern | Markup / class | Motion |
 | --- | --- | --- |
-| Ripple + press | `.rip` span injected on `pointerdown` into any button-like host | wave `rip` 620 ms from the fingertip (`scale 0 → 1`, fading); hosts sink with `:active` |
+| Ripple + press | `.rip` span injected on `pointerdown` into every button-like host (`.btn` incl. primary, `.icon-btn`, `.btn-icon`, chips, tabs, sidebar rows, glass map buttons, `.map-style` / `.map-ctrl` buttons, `.mi-close`, `.dots`, avatars, `.mh-circle`, sheet/list rows, alert rows) | wave `rip` 620 ms from the fingertip (`scale 0 → 1`, fading; `--rip-bg` white on blue/glass, brand on neutral rows), hosts sink `scale .95` (`.985` on rows) and spring back; pins pop |
 | Busy → check | `.btn.is-busy` / `.is-done`, `.icon-btn.*`, `fxBtn()` | inline ring spinner `spin` on `::after`, label/icons hidden, then a drawn tick `checkPop` + `btnDonePop` |
 | Promise toast | `.toast.t-{loading,success,error,info}` inside `#toaster` | loading ring becomes check / cross, `toastBar` progress restarts, max 3 stacked (bottom-centre, above the tab bar on phones) |
 | Refresh skeleton | `.view-skeleton` + `.sk` blocks | light sweep `skShimmer` (1.2 s) on every block, then `.view.is-enter` fades the re-rendered view in |
-| Pull-to-refresh | `#ptr`, `#ptrArc`, `--ptr-pull` on `<html>` | arc grows with the pull, *Release to refresh* at 72 px, spins while the skeleton is up, springs back after |
+| View entrance | `.view.is-rise` (`rise`, 340 ms) | plays only on real view navigation (sidebar, phone tabs, hash, history); in-view re-renders (pin select, card open/close, map style / zoom / reset, hero tabs, alert filters, Settings tabs) do not replay it |
+| Map pan | `.map-wrap.can-pan` (`grab` → `.is-panning` `grabbing`), `touch-action: none`, `translate3d(px, py, 0) scale(z)` on `#mapBg` + `#mapPins` | drag moves basemap and pins 1:1 with the pointer / finger, clamped to `(z·layer − frame) / 2`; a drag suppresses the trailing click, pins keep their size and open their card on a plain click; controls, station card handles and its scroll area are excluded |
+| Pull-to-refresh | `#ptr`, `#ptrArc`, `--ptr-pull` on `<html>` | vertical downward drag from `scrollY = 0` only (sideways / upward drags abort); arc grows with the pull, *Release to refresh* at 72 px, spins while the skeleton is up, springs back after; native overscroll off at ≤ 1079 px |
 | Snap sheet (map) | `#mapInfo[data-snap="peek|half|full"]`, `.mi-grab`, `.mi-extra` | drag the grabber/header to snap to nearest of 172 px / 46 dvh / 82 dvh (velocity-aware, rubber-banded); tap the grabber to cycle peek → half → full |
 | Generic sheet | `.sheet.is-dragging`, `.sheet-grip` | follows the finger down, rubber-bands when pushed up, dismisses past 112 px or on a fast flick |
-| Login feedback | `.login-card.is-shaking`, `.login-hint-wrap.is-on`, `.ff` | card nudge, hint slides out (`grid-template-rows 0fr → 1fr`), floating labels, spinner → check on submit |
+| Login feedback | `.login-card.is-shaking`, `.login-hint-wrap.is-on`, `.ff` | card nudge, hint slides out (`grid-template-rows 0fr → 1fr`), floating labels, spinner → check on submit; locked `100dvh` screen with page scroll + overscroll off, height-compacted card that keeps submit and credit on screen |
 | Empty states | `.es.es-{first,search,offline,error,done,locked}`, `U.emptyState()` | tinted tile with halo + droplet, eyebrow, title, body and optional action; compact inline variant |
 
 Under reduced motion the ripple and shimmer are not rendered, spinners and
@@ -259,8 +280,22 @@ Real Esri imagery around Kota Malang is bundled as four static JPGs
 (`assets/img/malang-{wide,tall}-{sat,street}.jpg`) so the map works offline and
 without API keys. The wide crop is used for landscape-ish frames, the tall crop
 for portrait/phone frames; pins are positioned by lat/lng and the layer is
-fitted in `fitMap()`. Both satellite and street layers receive a cool navy tint
-in CSS so pins, tags and glass controls stay legible in light and dark themes.
+fitted in `fitMap()`: the layer covers the frame plus a small pan margin
+(12 % on wide frames, 6 % on tall phone frames, so edge pins stay in view and
+there is always room to drag). `applyMapZoom()` applies one shared
+`translate3d(panX, panY, 0) scale(zoom)` to the basemap and pin layers, clamps
+the pan to the image edges (`mapLimits()`) and toggles `.can-pan`; dragging on
+the map (mouse or one finger, `touch-action: none`) pans it with a grab /
+grabbing cursor, while `.map-ctrl`, `.map-style`, glass buttons and the station
+card are excluded. A drag past 6 px suppresses the following click, so a pin
+still opens its card on a normal click and zoom / reset re-centre or clamp as
+needed. `layoutMapLabels()` runs after every fit, zoom, pan and re-render,
+scoring the five label sides against the frame edges, the title, controls,
+attribution line, pin dots and already-placed tags so each tag stays readable
+inside the map; wide desktop frames are lifted up to 28 px (when there is spare
+image) so bottom pins clear the attribution. Both satellite and street layers
+receive a cool navy tint in CSS so pins, tags and glass controls stay legible
+in light and dark themes.
 
 Required attribution, always visible on the map:
 
@@ -299,6 +334,11 @@ one turns the submit button into a spinner and then a check before the app
 starts. Below 1080 px the card becomes a full-width sheet-like panel. While a
 session is being restored the login stays hidden behind the boot curtain; once
 signed in, `#login` is hidden and `#app` + `#mHead` + `#mTabs` are revealed.
+While the gate is shown, `html:has(#login:not([hidden]))` and `body` lock page
+overflow and overscroll (`height: 100dvh` on `.login`, `overflow-y: auto` only
+as a fallback), so a phone cannot scroll or bounce the sign-in screen; height
+media queries shrink the intro, fields and card for short portrait and
+landscape viewports (see section 3).
 
 **Settings view (`#/settings`).**
 

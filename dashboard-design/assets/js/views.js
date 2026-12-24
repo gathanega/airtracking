@@ -317,7 +317,7 @@
         '<span class="pin-dot sev-' + d.worst + '"><i></i></span></span></button>';
     }).join('');
     return '<section class="view view-map">' +
-      '<div class="map-wrap style-' + state.mapStyle + (state.mapLabels === false ? ' no-labels' : '') + '" id="mapWrap" role="application" aria-label="Map of Kota Malang with ' + nStations() + ' monitoring ' + (nStations() === 1 ? 'station' : 'stations') + '">' +
+      '<div class="map-wrap style-' + state.mapStyle + (state.mapLabels === false ? ' no-labels' : '') + '" id="mapWrap" role="application" aria-label="Map of Kota Malang with ' + nStations() + ' monitoring ' + (nStations() === 1 ? 'station' : 'stations') + '. Drag to pan, or zoom with the map controls.">' +
         '<div class="map-layer map-bg" id="mapBg">' +
           '<img class="map-img img-wide-sat" src="assets/img/malang-wide-sat.jpg" alt="" draggable="false">' +
           '<img class="map-img img-wide-street" src="assets/img/malang-wide-street.jpg" alt="" draggable="false">' +

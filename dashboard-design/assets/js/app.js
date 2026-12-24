@@ -12,6 +12,7 @@
   var TITLES = { overview: 'Overview', insights: 'Quality insights', map: 'Live map', devices: 'Stations', alerts: 'Alerts', settings: 'Settings' };
   var PIN_CLASSES = ['top', 'left', 'right', 'bottom', 'bottom-right', 'bottom-left'];
   var sheetOpen = false, resizeT = null, predT = null;
+  var enterNext = false;   /* play the page-rise entrance only on real view changes, not on in-view re-renders */
 
   function loadPref(k, d) { try { var v = localStorage.getItem('at.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function savePref(k, v) { try { localStorage.setItem('at.' + k, JSON.stringify(v)); } catch (e) { } }
@@ -27,7 +28,7 @@
     param: 'do', days: loadPref('days', 14), heroParam: 'do',
     alertFilter: 'all',
     mapStyle: defaultLayer(),
-    mapZoom: defaultZoom(), mapLabels: settingsMap().labels !== false, mapOpen: false, mapSel: null,
+    mapZoom: defaultZoom(), mapPanX: 0, mapPanY: 0, mapLabels: settingsMap().labels !== false, mapOpen: false, mapSel: null,
     theme: loadPref('theme', 'light') === 'dark' ? 'dark' : 'light',
     updatedAt: Date.now()
   };
@@ -43,16 +44,16 @@
   function go(view) {
     if (!TITLES[view]) view = 'overview';
     if (state.view === view && parseHash() === view) { window.scrollTo(0, 0); return; }
-    state.view = view; closeSheet(true); state.mapZoom = defaultZoom(); state.mapOpen = false;
+    state.view = view; closeSheet(true); state.mapZoom = defaultZoom(); state.mapPanX = 0; state.mapPanY = 0; state.mapOpen = false;
     if (location.hash !== '#/' + view) { try { history.pushState(null, '', '#/' + view); } catch (e) { location.hash = '#/' + view; } }
-    render(); window.scrollTo(0, 0);
+    enterNext = true; render(); window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', function () {
     var v = parseHash();
     if (v === state.view) return;
-    state.view = v; closeSheet(true); state.mapZoom = defaultZoom(); state.mapOpen = false; render(); window.scrollTo(0, 0);
+    state.view = v; closeSheet(true); state.mapZoom = defaultZoom(); state.mapPanX = 0; state.mapPanY = 0; state.mapOpen = false; enterNext = true; render(); window.scrollTo(0, 0);
   });
-  window.addEventListener('popstate', function () { var v = parseHash(); if (v !== state.view) { state.view = v; closeSheet(true); state.mapZoom = defaultZoom(); render(); } });
+  window.addEventListener('popstate', function () { var v = parseHash(); if (v !== state.view) { state.view = v; closeSheet(true); state.mapZoom = defaultZoom(); state.mapPanX = 0; state.mapPanY = 0; enterNext = true; render(); } });
 
   /* ================= render ================= */
   function render() {
@@ -64,6 +65,8 @@
         state.view === 'devices' ? V.devices(state) : state.view === 'alerts' ? V.alerts(state) : V.map(state);
       root.innerHTML = html;
     }
+    var nv = root.querySelector('.view'); if (nv && enterNext) nv.classList.add('is-rise');
+    enterNext = false;
     document.body.dataset.view = state.view;
     document.title = (TITLES[state.view] || 'Overview') + ' · Airtracking Water Quality Control';
     updateChrome();
@@ -280,8 +283,8 @@
   }
   document.addEventListener('pointerdown', function (e) {
     if (reduceMotion.matches) return;
-    var b = e.target.closest && e.target.closest('.btn, .icon-btn, .chip, .m-tab, .m-more, .fchip, .seg-btn, .ptab, .hero-tab, .side-item');
-    if (!b || b.disabled) return;
+    var b = e.target.closest && e.target.closest('.btn, .icon-btn, .btn-icon, .chip, .m-tab, .m-more, .fchip, .seg-btn, .ptab, .hero-tab, .side-item, .set-tab, .glass-btn, .map-ctrl button, .map-style button, .sheet-seg button, .mi-close, .dots, .mh-circle, .mh-avatar, .avatar, .field-eye, .sheet-row, .sp-item, .sn-row, .st-row, .comp-row, .pick-chip, .ac-main, .alert-item');
+    if (!b || b.disabled || b.matches('.is-static')) return;
     var r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2;
     var s = document.createElement('span'); s.className = 'rip'; s.setAttribute('aria-hidden', 'true');
     s.style.width = s.style.height = size + 'px';
@@ -382,8 +385,11 @@
     var wrap = document.getElementById('mapWrap'); if (!wrap) return;
     var W = wrap.clientWidth, H = wrap.clientHeight; if (!W || !H) return;
     var wide = (W / H) >= 0.8, g = wide ? D.MAP.wide : D.MAP.tall, a = g.aspect;
-    var sw = Math.max(W, H * a), sh = sw / a, fx = 0.5, fy = 0.5;
-    var left = W / 2 - sw * fx, top = H / 2 - sh * fy;
+    /* cover the frame plus a pan margin (wide 12 %, tall phone 6 % so edge pins stay in view) so the map can always be dragged */
+    var sw = Math.max(W, H * a) * (wide ? 1.12 : 1.06), sh = sw / a, fx = 0.5, fy = 0.5;
+    /* wide maps leave a little breathing room above the legend/attribution line at the bottom */
+    var lift = wide && !isMobile() ? Math.max(0, Math.min(28, (sh - H) / 2 - 4)) : 0;
+    var left = W / 2 - sw * fx, top = H / 2 - sh * fy - lift;
     ['mapBg', 'mapPins'].forEach(function (id) {
       var el = document.getElementById(id); if (!el) return;
       el.style.width = sw + 'px'; el.style.height = sh + 'px'; el.style.left = left + 'px'; el.style.top = top + 'px';
@@ -395,23 +401,132 @@
       var x = (d.lng - g.west) / (g.east - g.west) * 100, y = (g.north - d.lat) / (g.north - g.south) * 100;
       pin.style.left = x.toFixed(3) + '%'; pin.style.top = y.toFixed(3) + '%';
       PIN_CLASSES.forEach(function (c) { pin.classList.remove('pin-' + c); });
-      pin.classList.add('pin-' + (wide ? d.pinW : d.pinT));
+      pin.dataset.side = (wide ? d.pinW : d.pinT) || 'top';
+      pin.classList.add('pin-' + pin.dataset.side);
     });
     wrap.classList.add('is-fitted');
+    mapLabelFixed = null;
     applyMapZoom();
+  }
+  /* choose the label side (preferred from Settings, else the closest alternative) so the floating tag stays inside the frame and clear of other labels, pins and the title / controls / attribution */
+  var MAP_SIDES = ['bottom-right', 'left', 'right', 'top', 'bottom'], mapLabelFixed = null;
+  function layoutMapLabels() {
+    var wrap = document.getElementById('mapWrap'), bg = document.getElementById('mapBg');
+    if (!wrap || !bg || state.view !== 'map') return;
+    var mob = isMobile(), W = wrap.clientWidth, H = wrap.clientHeight, sw = bg.offsetWidth, sh = bg.offsetHeight, z = state.mapZoom;
+    var padX = 14, padT = mob ? 72 : 14, padB = mob ? 124 : 50, g = 22 / z, g2 = 20 / z, dr = 19 / z;
+    var wr = wrap.getBoundingClientRect();
+    if (!mapLabelFixed) {
+      mapLabelFixed = [];
+      wrap.querySelectorAll('.map-mtop, .map-title h1, .map-title p, .map-dtop .map-style, .map-ctrl, .map-legend em').forEach(function (el) {
+        var r = el.getBoundingClientRect(); if (r.width && r.height) mapLabelFixed.push([r.left - wr.left, r.top - wr.top, r.width, r.height]);
+      });
+      wrap.querySelectorAll('.map-legend span').forEach(function (el) {
+        if (getComputedStyle(el).opacity === '0') return;
+        var r = el.getBoundingClientRect(); if (r.width && r.height) mapLabelFixed.push([r.left - wr.left, r.top - wr.top, r.width, r.height]);
+      });
+    }
+    var fixed = mapLabelFixed;
+    var items = [];
+    wrap.querySelectorAll('.pin').forEach(function (pin) {
+      var tag = pin.querySelector('.pin-tag'); if (!tag) return;
+      var px = state.mapPanX + bg.offsetLeft + sw / 2 + ((parseFloat(pin.style.left) / 100) * sw - sw / 2) * z;
+      var py = state.mapPanY + bg.offsetTop + sh / 2 + ((parseFloat(pin.style.top) / 100) * sh - sh / 2) * z;
+      items.push({ pin: pin, px: px, py: py, w: tag.offsetWidth / z, h: tag.offsetHeight / z, pref: pin.dataset.side || 'top', sel: pin.classList.contains('is-sel') });
+    });
+    var rectOf = function (it, side) {
+      if (side === 'left') return [it.px - g - it.w, it.py - it.h / 2];
+      if (side === 'right') return [it.px + g, it.py - it.h / 2];
+      if (side === 'top') return [it.px - it.w / 2, it.py - g - it.h];
+      if (side === 'bottom-right') return [it.px + g2, it.py + g2];
+      return [it.px - it.w / 2, it.py + g];   /* bottom */
+    };
+    var overlap = function (a, b) {
+      var x = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), y = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+      return x > 0 && y > 0 ? x * y : 0;
+    };
+    var order = items.slice().sort(function (a, b) { return (b.sel ? 1 : 0) - (a.sel ? 1 : 0); });
+    var placed = [];
+    order.forEach(function (it) {
+      var best = it.pref, bestS = Infinity;
+      MAP_SIDES.forEach(function (side) {
+        var r = rectOf(it, side), box = [r[0], r[1], it.w, it.h], s = 0;
+        s += Math.max(0, padX - r[0]) + Math.max(0, r[0] + it.w - (W - padX)) + Math.max(0, padT - r[1]) + Math.max(0, r[1] + it.h - (H - padB));
+        s *= 1000;
+        items.forEach(function (o) { if (o !== it) s += overlap(box, [o.px - dr, o.py - dr, dr * 2, dr * 2]) * 6; });
+        placed.forEach(function (p) { s += overlap(box, p) * 3; });
+        fixed.forEach(function (p) { s += overlap(box, p) * 8; });
+        if (side !== it.pref) s += 1;
+        if (s < bestS) { bestS = s; best = side; }
+      });
+      var br = rectOf(it, best); placed.push([br[0], br[1], it.w, it.h]);
+      it.best = best;
+    });
+    items.forEach(function (it) {
+      PIN_CLASSES.forEach(function (c) { it.pin.classList.remove('pin-' + c); });
+      it.pin.classList.add('pin-' + it.best);
+    });
+  }
+  function mapLimits() {
+    var wrap = document.getElementById('mapWrap'); if (!wrap) return { x: 0, y: 0 };
+    var bg = document.getElementById('mapBg');
+    var sw = bg ? bg.offsetWidth : wrap.clientWidth, sh = bg ? bg.offsetHeight : wrap.clientHeight;
+    var z = state.mapZoom;
+    return { x: Math.max(0, (z * sw - wrap.clientWidth) / 2), y: Math.max(0, (z * sh - wrap.clientHeight) / 2) };
   }
   function applyMapZoom() {
     var wrap = document.getElementById('mapWrap'); if (!wrap) return;
+    var lim = mapLimits();
+    state.mapPanX = Math.round(Math.max(-lim.x, Math.min(lim.x, state.mapPanX)) * 100) / 100;
+    state.mapPanY = Math.round(Math.max(-lim.y, Math.min(lim.y, state.mapPanY)) * 100) / 100;
     wrap.style.setProperty('--mzoom', state.mapZoom);
-    ['mapBg', 'mapPins'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.transform = 'scale(' + state.mapZoom + ')'; });
+    wrap.classList.toggle('can-pan', lim.x > 0.5 || lim.y > 0.5);
+    var tf = 'translate3d(' + state.mapPanX + 'px,' + state.mapPanY + 'px,0) scale(' + state.mapZoom + ')';
+    ['mapBg', 'mapPins'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.transform = tf; });
     wrap.querySelectorAll('[data-zoom]').forEach(function (b) {
       var d = b.dataset.zoom; if (d === 'in') b.disabled = state.mapZoom >= 1.6; if (d === 'out') b.disabled = state.mapZoom <= 1;
     });
+    layoutMapLabels();
   }
   function zoomBy(dir) {
     var z = dir === 'in' ? state.mapZoom + 0.15 : dir === 'out' ? state.mapZoom - 0.15 : defaultZoom();
-    state.mapZoom = Math.round(Math.max(1, Math.min(1.6, z)) * 100) / 100; applyMapZoom();
+    state.mapZoom = Math.round(Math.max(1, Math.min(1.6, z)) * 100) / 100;
+    if (dir !== 'in' && dir !== 'out') { state.mapPanX = 0; state.mapPanY = 0; }
+    applyMapZoom();
   }
+  /* drag anywhere on the basemap to pan it with the cursor / finger (clamped to the image edges) */
+  (function wireMapPan() {
+    var drag = null, suppressUntil = 0;
+    root.addEventListener('pointerdown', function (e) {
+      if (e.button > 0 || e.isPrimary === false) return;
+      var wrap = state.view === 'map' ? document.getElementById('mapWrap') : null; if (!wrap) return;
+      if (e.target.closest('.map-info, .map-ctrl, .map-dtop, .map-mtop, button:not(.pin), a, input, select, textarea')) return;
+      if (!wrap.classList.contains('can-pan')) return;
+      drag = { wrap: wrap, id: e.pointerId, x0: e.clientX, y0: e.clientY, px: state.mapPanX, py: state.mapPanY, moved: false };
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (!drag.moved) {
+        if (Math.abs(dx) + Math.abs(dy) < 6) return;
+        drag.moved = true; drag.wrap.classList.add('is-panning'); document.body.classList.add('is-panning-map');
+        try { drag.wrap.setPointerCapture(drag.id); } catch (err) { }
+      }
+      if (e.cancelable) e.preventDefault();
+      state.mapPanX = drag.px + dx; state.mapPanY = drag.py + dy;
+      applyMapZoom();
+    }, { passive: false });
+    function endPan(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var d = drag; drag = null;
+      d.wrap.classList.remove('is-panning'); document.body.classList.remove('is-panning-map');
+      if (d.moved) { suppressUntil = Date.now() + 280; try { d.wrap.releasePointerCapture(d.id); } catch (err) { } }
+    }
+    root.addEventListener('pointerup', endPan); root.addEventListener('pointercancel', endPan);
+    root.addEventListener('click', function (e) {
+      if (Date.now() < suppressUntil) { suppressUntil = 0; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  })();
   function setMapStyle(v) {
     state.mapStyle = v === 'street' ? 'street' : 'satellite'; savePref('mapStyle', state.mapStyle);
     var wrap = document.getElementById('mapWrap'); if (!wrap) return;
@@ -425,7 +540,7 @@
   function pinClick(id) { state.mapSel = id; state.mapOpen = true; mapSnap = 'half'; render(); }
   function pickMapStation(id) {
     if (!D.deviceById(id)) return;
-    state.mapSel = id; state.station = id; state.mapOpen = true; mapSnap = 'half'; state.mapZoom = defaultZoom(); savePref('station', id);
+    state.mapSel = id; state.station = id; state.mapOpen = true; mapSnap = 'half'; state.mapZoom = defaultZoom(); state.mapPanX = 0; state.mapPanY = 0; savePref('station', id);
     closeSheet(); if (state.view !== 'map') go('map'); else render();
   }
   function closeMapInfo() { state.mapOpen = false; render(); }
@@ -609,7 +724,7 @@
     var ptrEl = document.getElementById('ptr'), ptrArc = document.getElementById('ptrArc'), ptrTxt = document.getElementById('ptrTxt');
     if (!ptrEl || !ptrArc) return;
     var ring = ptrEl.querySelector('.ptr-ring');
-    var ARC = 2 * Math.PI * 18, startY = null, dist = 0, active = false, busy = false, TRIG = 72, MAX = 112;
+    var ARC = 2 * Math.PI * 18, startY = null, startX = null, dist = 0, active = false, busy = false, TRIG = 72, MAX = 112;
     function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
     ptrArc.style.strokeDasharray = ARC.toFixed(2); ptrArc.style.strokeDashoffset = ARC.toFixed(2);
     function paint(d, refreshing) {
@@ -628,7 +743,7 @@
       ptrEl.classList.remove('is-on', 'is-ready', 'is-spinning');
       ptrEl.style.opacity = '0'; ptrEl.style.transform = 'translate3d(-50%,-54px,0)';
       ring.style.transform = ''; ptrArc.style.strokeDashoffset = ARC.toFixed(2);
-      startY = null; dist = 0; active = false;
+      startY = null; startX = null; dist = 0; active = false;
     }
     function start() {
       busy = true; document.body.classList.remove('is-pulling'); document.body.classList.add('is-refreshing');
@@ -641,13 +756,16 @@
     document.addEventListener('touchstart', function (e) {
       if (!isMobile() || busy || e.touches.length !== 1 || window.scrollY > 0 || document.body.dataset.auth !== 'signedin') { startY = null; return; }
       if (sheetOpen || (statesEl && !statesEl.hidden) || state.view === 'map') { startY = null; return; }
-      startY = e.touches[0].clientY; dist = 0; active = false;
+      if (e.target.closest && e.target.closest('input, textarea, select, [data-no-ptr]')) { startY = null; return; }
+      startY = e.touches[0].clientY; startX = e.touches[0].clientX; dist = 0; active = false;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       if (startY == null || busy) return;
-      var dy = e.touches[0].clientY - startY;
-      if (dy <= 0) { if (!active) startY = null; return; }
-      if (window.scrollY > 0 || e.touches.length !== 1) { if (!active) startY = null; return; }
+      var dy = e.touches[0].clientY - startY, dx = e.touches[0].clientX - startX;
+      if (dy <= 0) { if (!active) { startY = null; startX = null; } return; }
+      /* vertical swipe only: a sideways drag (station chips, tabs, charts) never starts a refresh */
+      if (!active && Math.abs(dx) > Math.max(14, dy * 0.7)) { startY = null; startX = null; return; }
+      if (window.scrollY > 0 || e.touches.length !== 1) { if (!active) { startY = null; startX = null; } return; }
       if (!active) { active = true; document.body.classList.add('is-pulling'); ptrEl.classList.add('is-on'); }
       if (e.cancelable) e.preventDefault();
       dist = Math.min(MAX * 1.4, dy * 0.56 + dy * dy * 0.0009);
@@ -655,7 +773,7 @@
     }, { passive: false });
     function endTouch() {
       if (startY == null || busy) return;
-      startY = null;
+      startY = null; startX = null;
       if (active && dist >= TRIG) start(); else reset();
     }
     document.addEventListener('touchend', endTouch, { passive: true });
@@ -940,8 +1058,8 @@
     document.documentElement.setAttribute('data-theme', state.theme);
     state.mapStyle = defaultLayer(); savePref('mapStyle', state.mapStyle);
     state.mapZoom = defaultZoom(); state.mapLabels = settingsMap().labels !== false;
-    render();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncThumbs, syncThumbs);
+    enterNext = true; render();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { syncThumbs(); if (state.view === 'map') applyMapZoom(); }, syncThumbs);
     setInterval(updateUpdatedAgo, 20000);
     S.hydrate();
   }

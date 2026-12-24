@@ -328,7 +328,7 @@
             '</div><input type="hidden" name="layer" value="' + m.layer + '">' +
           '</div>' +
           '<label class="field"><span>Default zoom</span>' +
-            '<div class="range-row"><input type="range" class="range" name="zoom" min="1" max="1.6" step="0.05" value="' + m.zoom + '" data-set-range="mapZoom" aria-label="Default zoom"' + dis() + '><output class="range-val" id="mapZoomOut" for="mapZoom">' + fmtZoom(m.zoom) + '</output></div>' +
+            '<div class="slider-row"><input type="range" class="range" name="zoom" min="1" max="1.6" step="0.05" value="' + m.zoom + '" data-set-range="mapZoom" aria-label="Default zoom"' + dis() + '><output class="slider-val" id="mapZoomOut" for="mapZoom">' + fmtZoom(m.zoom) + '</output></div>' +
             '<small class="field-hint">1.00× fits the whole Kota Malang imagery; up to 1.60× for a closer look at the stations.</small>' +
           '</label>' +
           '<label class="switch"><input type="checkbox" name="labels"' + (m.labels ? ' checked' : '') + dis() + '><span class="switch-tr"></span><span class="switch-txt">Show station name labels on map pins</span></label>' +

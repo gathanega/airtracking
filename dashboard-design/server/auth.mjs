@@ -7,6 +7,7 @@ import { admin } from 'better-auth/plugins';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ac, roles, DEFAULT_ROLE } from './permissions.mjs';
@@ -18,8 +19,28 @@ export const serverDir = here;
 
 export const port = Number(process.env.PORT || 3000);
 export const baseURL = (process.env.BETTER_AUTH_URL || `http://localhost:${port}`).replace(/\/+$/, '');
-export const trustedOrigins = (process.env.TRUSTED_ORIGINS || '')
+const explicitOrigins = (process.env.TRUSTED_ORIGINS || '')
   .split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+
+/* While BETTER_AUTH_URL points at localhost, also trust loopback and this
+   machine's LAN IPv4 addresses on the same port so a phone on the same network
+   can sign in through http://<lan-ip>:<port>. Public deployments only trust
+   BETTER_AUTH_URL plus the explicit TRUSTED_ORIGINS list. */
+function localOrigins() {
+  let host = '';
+  try { host = new URL(baseURL).hostname; } catch (e) { return []; }
+  if (!/^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)$/i.test(host)) return [];
+  const out = new Set([`http://localhost:${port}`, `http://127.0.0.1:${port}`, `http://[::1]:${port}`]);
+  const nets = os.networkInterfaces();
+  Object.keys(nets).forEach(function (name) {
+    (nets[name] || []).forEach(function (n) {
+      if (n.family === 'IPv4' && !n.internal) out.add(`http://${n.address}:${port}`);
+    });
+  });
+  return Array.from(out);
+}
+
+export const trustedOrigins = Array.from(new Set(explicitOrigins.concat(localOrigins())));
 
 const dataDir = path.resolve(here, process.env.DATA_DIR || 'data');
 export const dbPath = path.resolve(here, process.env.DB_PATH || path.join(dataDir, 'auth.db'));
