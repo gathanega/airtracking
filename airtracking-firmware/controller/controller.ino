@@ -13,8 +13,9 @@
  * Cara pakai di lapangan:
  *   - SWITCH AP (GPIO13): ON = mode AP (WiFi "AirTrack-<ID>", buka 192.168.4.1; satu halaman untuk Controller
  *     DAN Sensor node). OFF = kembali ke mode Internet (langsung ukur & kirim, lalu tidur).
- *   - Tombol UKUR (GPIO32): tekan = ukur & kirim sekarang.
- *   - Tombol LCD  (GPIO33): tekan = layar menyala 30 detik; tekan lagi = halaman berikut.
+ *   - Tiga tombol: ON/OFF LCD (GPIO33), SCROLL (GPIO32), OK/YA-TIDAK (GPIO4).
+ *     ON/OFF = nyalakan/matikan LCD; SCROLL = halaman/menu berikutnya; OK = buka menu/pilih.
+ *     SCROLL ditahan 3 detik = mode AP (cadangan). Menu LCD: Ukur sekarang, Kalibrasi, Mode AP, Info alat.
  *   - Alat yang belum dikonfigurasi langsung masuk mode AP walau switch OFF; simpan = restart.
  */
 #include <Arduino.h>
@@ -33,6 +34,9 @@
 #include "ap_mode.h"
 
 static ApMode apMode;                 // satu instance WebServer/DNSServer untuk seluruh masa hidup alat
+
+// Dipanggil dari menu LCD "Mode AP". Berakhir saat idle (10 menit), simpan konfigurasi (restart), atau switch.
+void lcdEnterApMode() { apMode.run(AP_IDLE_MS, false, false); }
 
 static float clampf(float v, float lo, float hi) {
   return isnan(v) ? v : (v < lo ? lo : (v > hi ? hi : v));
@@ -64,8 +68,9 @@ static void scheduleNextCycle(uint32_t cycleStartMs) {
   g_nextDue = e ? (e > elapsedS ? e - elapsedS : e) + cfg.intervalS : 0;
 }
 
-// Satu siklus: ukur -> simpan (write-ahead) -> kirim. manual = dipicu tombol/halaman AP.
-void runCycle(bool manual) {
+// Satu siklus: ukur -> simpan (write-ahead) -> kirim. manual = dipicu menu LCD/halaman AP.
+// Return true bila node berhasil menghasilkan pembacaan.
+bool runCycle(bool manual) {
   const uint32_t startMs = millis();
   Serial.printf("[cycle] mulai (%s)\n", manual ? "manual" : "terjadwal");
 
@@ -120,6 +125,7 @@ void runCycle(bool manual) {
   }
   g_pendingCache = pendingCount();
   scheduleNextCycle(startMs);
+  return have;
 }
 
 static void deepSleepNow() {
@@ -135,11 +141,12 @@ static void deepSleepNow() {
   railsOff();
   rail5v(false);
   if (sdOk) SD.end();
-  waitRelease(PIN_BTN_MEAS);                           // tombol yang masih ditekan membangunkan seketika
-  waitRelease(PIN_BTN_LCD);
+  waitRelease(PIN_BTN_SCROLL);                         // tombol yang masih ditekan membangunkan seketika
+  waitRelease(PIN_BTN_ONOFF);
+  waitRelease(PIN_BTN_OK);
   holdPinsForSleep();
   esp_sleep_enable_timer_wakeup((uint64_t)sleepS * 1000000ULL);
-  uint64_t wakeMask = (1ULL << PIN_BTN_MEAS) | (1ULL << PIN_BTN_LCD);
+  uint64_t wakeMask = (1ULL << PIN_BTN_SCROLL) | (1ULL << PIN_BTN_ONOFF) | (1ULL << PIN_BTN_OK);
   // Switch AP ditekan saat tidur = bangun & buka AP. (Catatan hardware: GPIO13 bukan RTC GPIO di ESP32,
   // jadi wake dari switch ini tidak berfungsi di board ESP32 klasik; pembacaan tetap disertakan.)
   if (!btn(PIN_SW_AP)) wakeMask |= (1ULL << PIN_SW_AP);
@@ -160,8 +167,9 @@ void setup() {
   const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
   const bool ext1 = cause == ESP_SLEEP_WAKEUP_EXT1;
   const uint64_t mask = ext1 ? esp_sleep_get_ext1_wakeup_status() : 0;
-  const bool btnMeas = (mask & (1ULL << PIN_BTN_MEAS)) != 0;
-  const bool btnLcd = (mask & (1ULL << PIN_BTN_LCD)) != 0;
+  const bool btnScroll = (mask & (1ULL << PIN_BTN_SCROLL)) != 0;
+  const bool btnOnoff = (mask & (1ULL << PIN_BTN_ONOFF)) != 0;
+  const bool btnOk = (mask & (1ULL << PIN_BTN_OK)) != 0;
   const bool coldBoot = cause == ESP_SLEEP_WAKEUP_UNDEFINED;
   Serial.printf("[boot] Airtracking controller fw %s, wake=%d, rtc=%d, sd=%d, cfg=%d\n",
                 FW_VERSION, (int)cause, rtcOk, sdOk, cfgConfigured());
@@ -181,8 +189,8 @@ void setup() {
     apMode.run(AP_IDLE_MS, true);                      // belum disetel: AP terus sampai disimpan (lalu restart)
     apRan = true;
 #if USE_AP_BTN_HOLD
-  } else if ((btnMeas || (coldBoot && btn(PIN_BTN_MEAS))) && heldFor(PIN_BTN_MEAS, BTN_AP_HOLD_MS)) {
-    apMode.run(AP_IDLE_MS, false);                     // cadangan: tombol UKUR ditahan 3 detik
+  } else if ((btnScroll || (coldBoot && btn(PIN_BTN_SCROLL))) && heldFor(PIN_BTN_SCROLL, BTN_AP_HOLD_MS)) {
+    apMode.run(AP_IDLE_MS, false);                     // cadangan: tombol SCROLL ditahan 3 detik
     apRan = true;
 #endif
   } else if (g_failCount >= AP_FALLBACK_FAILS) {
@@ -191,12 +199,12 @@ void setup() {
     apRan = true;
   }
 
-  if (btnLcd && !apRan) lcdSession();
+  if ((btnOnoff || btnScroll || btnOk) && !apRan) lcdSession();
 
   const uint32_t now = nowEpoch();
   const bool scheduled = now && g_nextDue && now >= g_nextDue;
-  const bool due = !ext1 || btnMeas || scheduled || runAfterAp;
-  if (due && (!apRan || runAfterAp)) runCycle(btnMeas || runAfterAp);
+  const bool due = !ext1 || scheduled || runAfterAp;   // manual ukur hanya lewat menu LCD / halaman AP
+  if (due && (!apRan || runAfterAp)) runCycle(runAfterAp);
 
   // Switch AP dinyalakan saat siklus ukur/kirim berjalan: buka AP sekarang, bukan menunggu bangun berikutnya.
   if (!g_apSwLatch && apSwitchOn()) {

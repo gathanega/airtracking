@@ -13,7 +13,7 @@
         <li>Alat memancarkan WiFi sendiri: <code>AirTrack-&lt;ID&gt;</code></li>
         <li>Halaman setup di <code>192.168.4.1</code> (terbuka otomatis di HP)</li>
         <li>Isi: SSID dan kata sandi WiFi, ID alat, credential, alamat server, protokol, interval kirim</li>
-        <li>Aktif saat tombol konfigurasi ditahan 3 detik, alat belum pernah disetel, atau WiFi gagal tersambung</li>
+        <li>Aktif saat tombol SCROLL ditahan 3 detik, menu LCD Mode AP dipilih, alat belum pernah disetel, atau WiFi gagal tersambung</li>
         <li>Tidak ada pengiriman data ke server</li>
       </ul>
     </div>
@@ -32,7 +32,7 @@
 <section class="panel">
   <h2 style="margin-bottom:10px">Langkah setup di lapangan</h2>
   <ol class="st">
-    <li>Tahan tombol UKUR alat 3 detik (atau geser switch AP ke ON) sampai WiFi <code>AirTrack-…</code> muncul di HP.</li>
+    <li>Tahan tombol SCROLL alat 3 detik (atau geser switch AP ke ON) sampai WiFi <code>AirTrack-…</code> muncul di HP.</li>
     <li>Sambungkan HP ke WiFi tersebut (kata sandi AP dibuat otomatis per alat dan tampil di LCD/Serial monitor alat).</li>
     <li>Halaman setup terbuka sendiri. Bila tidak, buka <code>http://192.168.4.1</code>.</li>
     <li>Tekan Pindai, pilih WiFi lokasi, isi kata sandinya.</li>

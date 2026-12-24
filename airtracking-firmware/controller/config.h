@@ -17,8 +17,9 @@
 #define PIN_WAKE       25     // pulsa HIGH membangunkan sensor node (GPIO33 node)
 #define PIN_EN_5V      26     // HIGH = rail 5V aktif (LCD, turbidity, LDO analog)
 #define PIN_EN_12V     27     // HIGH = rail 12V aktif (DO, fase 2)
-#define PIN_BTN_MEAS   32     // tombol ukur manual (aktif HIGH, pull-down 10k) — tahan 3 dtk = mode AP
-#define PIN_BTN_LCD    33     // tombol LCD (aktif HIGH, pull-down 10k)
+#define PIN_BTN_SCROLL 32     // tombol SCROLL (aktif HIGH, pull-down 10k) — tahan 3 dtk = mode AP
+#define PIN_BTN_ONOFF  33     // tombol ON/OFF LCD (aktif HIGH, pull-down 10k)
+#define PIN_BTN_OK      4     // tombol OK / YA-TIDAK (aktif HIGH, pull-down 10k; RTC GPIO)
 #define PIN_VBAT       34     // pembagi 100k/100k dari VBAT
 #define PIN_SW_AP      13     // switch MODE AP (slide switch ke 3V3 + pull-down 10k): ON = HIGH = mode AP
 
@@ -47,13 +48,13 @@
 #define WIFI_TIMEOUT_MS   20000
 #define NODE_TIMEOUT_MS   60000    // tunggu hasil ukur dari node (otomatis +40 dtk bila USE_DO)
 #define RAIL_SETTLE_MS    400
-#define LCD_ON_MS         30000    // layar aktif setelah tombol LCD ditekan
-#define LCD_PAGE_MS       3000
+#define LCD_ON_MS         30000    // LCD mati otomatis setelah 30 dtk tanpa aktivitas tombol
+#define LCD_PAGE_MS       4000     // halaman berputar otomatis tiap 4 dtk
 #define AP_IDLE_MS        (10UL * 60UL * 1000UL)   // AP ditutup bila 10 menit tanpa aktivitas
 #define AP_FALLBACK_FAILS 3        // gagal WiFi berturut-turut sebelum AP dibuka otomatis
 #define AP_FALLBACK_MS    (5UL * 60UL * 1000UL)    // lama AP otomatis (hemat baterai)
 #define AP_SWITCH_IDLE_MS (30UL * 60UL * 1000UL)   // switch AP masih ON tapi 30 menit tanpa aktivitas: AP ditutup (hemat baterai)
-#define USE_AP_BTN_HOLD   1        // 1 = tombol UKUR ditahan BTN_AP_HOLD_MS juga membuka AP (sesuai panduan web)
+#define USE_AP_BTN_HOLD   1        // 1 = tombol SCROLL ditahan BTN_AP_HOLD_MS juga membuka AP
 #define BTN_AP_HOLD_MS    3000
 #define NTP_RESYNC_S      (7UL * 86400UL)
 

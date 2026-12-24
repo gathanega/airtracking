@@ -452,7 +452,7 @@ Alat portable dengan dua board **DOIT ESP32 DevKit V1 (30 pin)** (controller dan
 |---|---|
 | Sensor | pH analog (probe BNC), TDS/EC DFRobot, kekeruhan DFRobot, DS18B20, DO fluoresensi SN-3002-LDO (fase 2) |
 | ADC dan konverter | ADS1115 (16-bit), MAX485 / SP3485 (RS485 ke TTL) |
-| Controller | Modul microSD, RTC DS3231, LCD 16x2 I2C, tombol UKUR dan LCD, switch mode AP |
+| Controller | Modul microSD, RTC DS3231, LCD 16x2 I2C, 3 tombol (ON/OFF, SCROLL, OK/YA-TIDAK), switch mode AP |
 | Daya | Li-ion 18650, TP4056, buck 3.3 V, LDO rendah noise, boost, proteksi (fuse, MOSFET) |
 
 Pinout lengkap dan cara kerja siklus ukur ada di [`airtracking-firmware/README.md`](airtracking-firmware/README.md).

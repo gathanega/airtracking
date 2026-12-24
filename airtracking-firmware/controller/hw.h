@@ -16,8 +16,9 @@ void pinsInit() {
   pinMode(PIN_WAKE, OUTPUT);     digitalWrite(PIN_WAKE, LOW);
   pinMode(PIN_EN_5V, OUTPUT);    digitalWrite(PIN_EN_5V, LOW);
   pinMode(PIN_EN_12V, OUTPUT);   digitalWrite(PIN_EN_12V, LOW);
-  pinMode(PIN_BTN_MEAS, INPUT);
-  pinMode(PIN_BTN_LCD, INPUT);
+  pinMode(PIN_BTN_SCROLL, INPUT);
+  pinMode(PIN_BTN_ONOFF, INPUT);
+  pinMode(PIN_BTN_OK, INPUT);
   pinMode(PIN_SW_AP, INPUT);
   analogSetPinAttenuation(PIN_VBAT, ADC_11db);
 }

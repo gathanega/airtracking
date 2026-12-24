@@ -38,7 +38,7 @@ dicocokkan dengan label pada header 30 pin DOIT DevKit V1.
 | UART ke sensor node TX / RX | 17 / 16 | tersedia |
 | WAKE ke sensor node | 25 | tersedia |
 | EN rail 5V / 12V | 26 / 27 | tersedia |
-| Tombol UKUR / LCD | 32 / 33 | tersedia |
+| Tombol SCROLL / ON-OFF / OK | 32 / 33 / 4 | tersedia; aktif HIGH, pull-down 10k ke GND |
 | Sensor baterai (ADC) | 34 | **input-only**, tanpa pull-up internal |
 | Switch mode AP | 13 | bukan strapping; pull-down 10k ke GND |
 
@@ -104,7 +104,7 @@ timer / tombol ──► CONTROLLER (bangun)
   dan restart tertunda setelah simpan konfigurasi.
 - `controller.ino` — siklus hidup: `setup()` memilih mode AP (switch / belum terkonfigurasi / fallback gagal WiFi),
   `runCycle()` mengukur → arsip SD + antrean → WiFi → `flushPending()`, `scheduleNextCycle()` menghitung jadwal
-  dari awal siklus, `deepSleepNow()` mengatur timer + ext1 wake (tombol UKUR/LCD).
+  dari awal siklus, `deepSleepNow()` mengatur timer + ext1 wake (tombol ON/OFF, SCROLL, OK).
 
 ## Format data (sama dengan web)
 
@@ -133,7 +133,7 @@ Banyak data (antrean SD): sama, tetapi nilai sensor diganti `"records":[{"ts":..
 - **Switch OFF**: AP ditutup, node ditidurkan, lalu controller **langsung ukur + kirim** ke server (cek “Sinkron terakhir” di dashboard), kemudian tidur seperti biasa.
 - Bila switch dibiarkan ON dan halaman tidak dipakai **30 menit** (`AP_SWITCH_IDLE_MS`), AP ditutup sendiri untuk menghemat baterai. Untuk membuka lagi: OFF-kan lalu ON-kan switch.
 - Tanpa switch pun, alat yang **belum dikonfigurasi** tetap masuk AP, dan AP otomatis terbuka 5 menit setelah WiFi gagal 3 siklus berturut-turut.
-  Tombol UKUR yang ditahan 3 detik juga membuka AP (aktif lewat `USE_AP_BTN_HOLD 1` di `config.h`).
+  Tombol SCROLL yang ditahan 3 detik juga membuka AP (aktif lewat `USE_AP_BTN_HOLD 1` di `config.h`).
 
 **Satu HTML, dua ESP32.** Sensor node tidak punya WiFi; halaman dilayani controller, dan perintah ke node diteruskan lewat kabel UART yang sudah ada:
 
@@ -148,7 +148,7 @@ Banyak data (antrean SD): sama, tetapi nilai sensor diganti `"records":[{"ts":..
 Langkah setup:
 
 1. **Daftarkan alat dulu di web:** `/admin/devices` → isi ID alat, nama, kode lokasi → catat **credential** (hanya tampil sekali).
-2. Geser **switch AP ke ON**, atau tahan **tombol UKUR 3 detik** saat alat bangun. Sambungkan HP ke WiFi **`AirTrack-<ID>`**: sandi dibuat otomatis per alat (acak, 10 karakter) saat AP pertama dibuka, dan ditampilkan di **LCD** alat serta di **Serial monitor** (`[ap] sandi WiFi: ...`). Sandi disimpan di NVS sehingga tidak berubah di boot berikutnya; tidak ada lagi sandi bawaan yang sama untuk semua alat.
+2. Geser **switch AP ke ON**, atau tahan **tombol SCROLL 3 detik** saat alat bangun. Sambungkan HP ke WiFi **`AirTrack-<ID>`**: sandi dibuat otomatis per alat (acak, 10 karakter) saat AP pertama dibuka, dan ditampilkan di **LCD** alat serta di **Serial monitor** (`[ap] sandi WiFi: ...`). Sandi disimpan di NVS sehingga tidak berubah di boot berikutnya; tidak ada lagi sandi bawaan yang sama untuk semua alat.
 3. Halaman terbuka sendiri (captive portal); bila tidak, buka `http://192.168.4.1`. Kedua kartu (Controller dan Sensor node) harus **Online**.
 4. **Pindai WiFi** → pilih WiFi lokasi → isi sandi. Isi ID alat, kode lokasi, credential, alamat server (mis. `https://domain-anda/api/ingest`), interval.
    Atau tempel JSON dari `/admin/wifi` lalu **Isi form dari konfigurasi**. Tekan **Simpan pengaturan** (bila AP dibuka lewat switch, alat tetap di AP sampai switch OFF; bila lewat tombol/daya pertama, alat restart).
@@ -166,12 +166,44 @@ agar hemat flash: edit `ap_page.html` (sumber tunggal), lalu regenerasi header d
 | Tombol | Aksi |
 |---|---|
 | SWITCH AP (GPIO13) | ON = mode AP (satu halaman untuk controller + sensor node) · OFF = mode Internet |
-| UKUR (GPIO32) | tekan = ukur & kirim sekarang |
-| LCD (GPIO33) | tekan = LCD menyala 30 detik (rail 5V ON); tekan lagi = halaman berikut (nilai · kekeruhan/DO · baterai/SD/WiFi · jam WIB · FW/jadwal berikutnya). Saat LCD menyala, tombol UKUR = ukur dengan layar aktif |
+| ON/OFF (GPIO33) | tekan = LCD menyala (rail 5V ON); tekan lagi = LCD mati. Bukan mematikan alat |
+| SCROLL (GPIO32) | tekan = halaman berikutnya / item menu berikutnya / ganti pilihan YA–TIDAK; tahan 3 dtk = mode AP |
+| OK (GPIO4) | tekan = buka menu / pilih item / konfirmasi. Di dialog, pilih YA atau TIDAK dengan SCROLL lalu OK |
 
-## Kalibrasi (lewat halaman AP)
+## Tampilan LCD (16x2, 3 tombol)
 
-Pantau panel **Pembacaan langsung** (mV mentah ikut tampil) sampai stabil sebelum menekan tombol kalibrasi.
+Halaman data berputar otomatis tiap 4 detik (berhenti di menu/dialog). LCD mati otomatis setelah 30 detik
+tanpa aktivitas tombol. Semua teks ASCII 16 kolom; `--` berarti belum ada data.
+
+```text
+1 BERANDA              2 KUALITAS AIR 1        3 KUALITAS AIR 2
+AIR-01   BAT 82%       pH 7.12  27.5 C         Turb 3.2 NTU
+07:45 24/12 W:OK       EC 420 TDS 210          DO 6.80 mg/L
+
+4 DAYA & KONEKSI       5 FIRMWARE & JADWAL     MENU (OK dari halaman)
+BAT 82% 4.12 V         FW 1.2.0                MENU       1/4
+Antre 0  W:OK          Next 00:14:32           > Ukur sekarang
+```
+
+Menu utama: **Ukur sekarang**, **Kalibrasi** (pH 7.00, pH 4.00, EC 1413, Turbidity, Reset kalib.),
+**Mode AP** (10 menit idle atau switch), **Info alat** (ID/FW, server, interval, SD/antrean; SCROLL = subhalaman,
+OK = kembali). Aksi yang mengubah state memakai dialog konfirmasi:
+
+```text
+Ukur sekarang?          Mode AP?                Kalibrasi pH 7?
+> YA    TIDAK             YA    > TIDAK         > YA    TIDAK
+```
+
+- `Ukur sekarang` menjalankan siklus ukur + kirim lengkap (sama dengan siklus terjadwal) lalu kembali ke beranda.
+- `Kalibrasi` memanggil perintah kalibrasi ke sensor node lewat UART, menyimpan tanggal `cal_ph`/`cal_ec` di NVS
+  controller, dan menampilkan hasil (`mV`, `K`, `V0`). Reset kalibrasi default **TIDAK**.
+- `Mode AP` membuka AP tanpa switch (`AP_IDLE_MS` = 10 menit); menyimpan konfigurasi dari halaman AP akan restart.
+- `ON/OFF` saat LCD menyala langsung menutup sesi LCD dan alat kembali tidur (atau mengukur bila jadwalnya tiba).
+
+## Kalibrasi (lewat halaman AP atau menu LCD)
+
+Lewat LCD: tekan **OK** di halaman data → **SCROLL** ke *Kalibrasi* → **OK** → pilih item → **OK** → pilih **YA**.
+Lewat halaman AP: pantau panel **Pembacaan langsung** (mV mentah ikut tampil) sampai stabil sebelum menekan tombol kalibrasi.
 
 1. **pH 2 titik:** bilas probe, celup ke buffer **7.00**, tunggu ±1 menit, tekan *pH 7.00*; lalu buffer **4.00**, tekan *pH 4.00*.
    Kompensasi suhu (Nernst) memakai DS18B20. Sebelum dikalibrasi dipakai nilai bawaan DFRobot (1500 mV = pH 7, 2032 mV = pH 4).
@@ -210,7 +242,7 @@ Diuji pada 2026-12-23 dengan `arduino-cli 1.6.1`, core **esp32:esp32 3.3.12**, b
 
 | Sketch | Flash terpakai | RAM global | Hasil |
 |---|---|---|---|
-| `controller` | 1.255.344 / 1.310.720 byte (**95%**) | 51.760 / 327.680 byte (15%) | **OK** |
+| `controller` | 1.255.532 / 1.310.720 byte (**95%**) | 51.760 / 327.680 byte (15%) | **OK** |
 | `sensor_node` | 337.120 / 1.310.720 byte (25%) | 23.836 / 327.680 byte (7%) | **OK** |
 
 Tidak ada error atau warning dari kode proyek. Warning yang muncul hanya dari library pihak ketiga
@@ -251,16 +283,19 @@ Kompilasi sudah lolos, tetapi firmware belum dijalankan di hardware. Setelah per
 - [ ] **P0-03 token:** `curl -X POST http://192.168.4.1/api/reboot` tanpa header `X-Air-Token` → `401`; dengan token dari
       halaman AP → `200`. Halaman AP tetap bisa menyimpan konfigurasi dan kalibrasi.
 - [ ] **P0-03 batas klien:** klien ke-3 tidak bisa tersambung ke AP.
-- [ ] **UART/pinout:** dengan board DOIT V1, tombol UKUR (32), LCD (33), switch AP (13), VBAT (34), dan microSD (5/18/19/23)
+- [ ] **UART/pinout:** dengan board DOIT V1, tombol SCROLL (32), ON/OFF (33), OK (4), switch AP (13), VBAT (34), dan microSD (5/18/19/23)
       berfungsi; tidak ada pin yang bentrok dengan flash.
+- [ ] **LCD 3 tombol:** ON/OFF menyalakan lalu mematikan LCD; SCROLL memutar 5 halaman dan menu; OK membuka menu;
+      dialog YA/TIDAK berfungsi; menu Ukur/Kalibrasi/Mode AP/Info alat berjalan; LCD mati sendiri setelah 30 dtk idle.
 
 ## Hal yang perlu diuji / diputuskan
 
 - **Uji pertama (bench):** (1) node saja: buka Serial Monitor, ketik `{"c":"ping"}` + Enter lalu `{"c":"measure"}`; (2) controller + node tanpa WiFi: cek `[cycle] data:` di Serial;
   (3) mode AP (switch ON → kedua kartu Online, pembacaan langsung bergerak; switch OFF → alat ukur+kirim); (4) kirim ke server lokal (`php artisan serve --host=0.0.0.0`, alamat `http://IP-laptop:8000/api/ingest`).
 - **Interval minimum 60 detik** (web admin dan halaman AP membatasi 60–86.400) karena sensor perlu ±45 detik aktif; default 900 detik (15 menit, sama dengan sheet Anggaran Daya).
-- **Switch AP:** tambahan hardware baru (belum ada di BOM/Pinout): 1 slide switch + resistor pull-down 10 kΩ di GPIO13 controller. Tombol UKUR ditahan 3 detik tetap bisa membuka AP sebagai cadangan (`USE_AP_BTN_HOLD 1`).
-- **Penting — wake dari switch AP:** GPIO13 **bukan RTC GPIO** di ESP32 klasik, jadi `ext1` deep-sleep tidak bisa dibangunkan oleh switch AP (hanya tombol GPIO32/33 dan timer). Alat tetap bangun sesuai jadwal; untuk wake langsung dari switch, pindahkan switch ke GPIO RTC (32–39) yang masih bebas.
+- **Switch AP:** tambahan hardware baru (belum ada di BOM/Pinout): 1 slide switch + resistor pull-down 10 kΩ di GPIO13 controller. Tombol SCROLL ditahan 3 detik juga membuka AP (`USE_AP_BTN_HOLD 1`); menu LCD **Mode AP** membuka AP tanpa switch.
+- **Tombol OK (GPIO4):** tombol ketiga baru (wiring tambahan): aktif HIGH, pull-down 10 kΩ ke GND. GPIO4 adalah RTC GPIO sehingga bisa membangunkan deep sleep bersama tombol lain.
+- **Penting — wake dari switch AP:** GPIO13 **bukan RTC GPIO** di ESP32 klasik, jadi `ext1` deep-sleep tidak bisa dibangunkan oleh switch AP (hanya tombol GPIO32/33/4 dan timer). Alat tetap bangun sesuai jadwal; untuk wake langsung dari switch, pindahkan switch ke GPIO RTC (32–39) yang masih bebas.
 - **Mode AP lebih boros daya:** WiFi AP, rail 5V, dan sensor node menyala terus selama switch ON. Jangan dibiarkan ON di lapangan.
 - **DO:** dokumen perencanaan menyebut RS232, daftar komponen RS485 — firmware mengikuti RS485.
 - **HTTPS/TLS:** bawaan sekarang **https://** bila alamat server tidak menulis skema. Isi `ROOT_CA` (PEM root CA server)
